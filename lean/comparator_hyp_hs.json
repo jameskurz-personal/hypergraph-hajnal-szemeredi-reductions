@@ -1,0 +1,26 @@
+{
+  "challenge_module": "PalomarChallenge",
+  "solution_module": "PalomarSolution",
+  "definition_names": [],
+  "theorem_names": [
+    "PalomarHypHS.SimpleHypergraph.weightedFracFactor_of_fracDecomp_explicit",
+    "PalomarHypHS.SimpleHypergraph.fracFactor_of_fracDecomp",
+    "PalomarHypHS.SimpleHypergraph.fracFactor_of_fracDecomp_norm_n",
+    "PalomarHypHS.SimpleHypergraph.mergedHypergraph_codegree_real_ge",
+    "PalomarHypHS.SimpleHypergraph.merged_clique_gives_extension",
+    "PalomarHypHS.SimpleHypergraph.integralFactor_of_qExtendable",
+    "PalomarHypHS.SimpleHypergraph.equitableColoring_of_cliqueFactor",
+    "PalomarHypHS.covThreshold_div_eq_all",
+    "PalomarHypHS.spaThreshold_div_eq_all",
+    "PalomarHypHS.spaThreshold_le_max_fracDecomp",
+    "PalomarHypHS.divThreshold_le_half_one_add_cov",
+    "PalomarHypHS.divThreshold_le_half_one_add_spa",
+    "PalomarHypHS.sharp_hypergraph_hajnal_szemeredi_order_from_lang_div",
+    "PalomarHypHS.equitable_coloring_threshold_transfer"
+  ],
+  "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+  ]
+}

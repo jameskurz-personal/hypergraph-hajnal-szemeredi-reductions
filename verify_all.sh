@@ -158,8 +158,11 @@ for lf in lean_files:
     if first != "module" and not first.startswith("module "):
         bad.append(f"{rel}: missing leading `module` header (got {first!r})")
     cleaned = strip_comments_and_strings(raw)
+    is_challenge = (rel.as_posix() == "PalomarChallenge.lean")
     for lineno, line in enumerate(cleaned.splitlines(), 1):
         for m in tok_re.finditer(line):
+            if is_challenge and m.group(0) == "sorry":
+                continue
             bad.append(f"{rel}:L{lineno}: forbidden token '{m.group(0)}'")
         m_ax = ax_re.match(line)
         if m_ax:
