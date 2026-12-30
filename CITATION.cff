@@ -1,0 +1,49 @@
+cff-version: 1.2.0
+type: software
+message: "Please cite the manuscript and the version of the accompanying Lean 4 formalization and verification code you used."
+title: "From Fractional Clique Decompositions to Hypergraph Clique Factors: Two Formally Verified Structural Reductions"
+version: "1.0.0"
+date-released: "2026-12-30"
+repository-code: "https://github.com/jameskurz-personal/hypergraph-hajnal-szemeredi-reductions"
+license: "MIT"
+authors:
+  - family-names: Kurz
+    given-names: James
+    affiliation: Independent Researcher
+    email: james.kurz@gmail.com
+    orcid: "https://orcid.org/0009-0005-1784-7675"
+abstract: >-
+  Establishes two self-contained, Lean 4.37.0-verified structural transfer theorems
+  linking fractional clique decompositions of dense r-uniform hypergraphs (r >= 3)
+  to fractional and integral clique factors: (1) a Neumann-series / Sherman-Morrison
+  vertex reweighting proving delta^{Spa}_{q,r} <= max(delta*_{r-1}(K_q^(r)), 1 - 1/(10q))
+  with perturbation-tolerant strictly positive weights, and (2) a merged-vertex
+  common-link gadget proving delta^{Div}_{q,r} <= (1 + delta^{Cov}_{q,r})/2 directly
+  via q-extendability and lattice transferrals, bypassing the gcd(F) = 1 hypothesis
+  that fails for K_q^(r). Combined with Lang's barrier decomposition (arXiv:2308.12281v3),
+  the logarithmic fractional decomposition bound (hexagon:2612.11926), Lu-Szekely (2007),
+  and the codegree Turan lower bound, this gives an independent proof of the sharp
+  1 - Theta_r(log q / q^(r-1)) codegree order for hypergraph clique factors (established
+  shortly prior by N. Lebedev, arXiv:2612.37665v1) and equitable proper hypergraph
+  colorings. Includes a 3,276-line Lean 4.37.0 library (5 module-headed files, 32
+  audited declarations, standard axioms only) and an exact rational Python verifier.
+keywords:
+  - extremal-combinatorics
+  - hypergraphs
+  - hajnal-szemeredi
+  - clique-factors
+  - equitable-coloring
+  - fractional-decompositions
+  - lean4
+  - formal-verification
+preferred-citation:
+  type: article
+  title: "From Fractional Clique Decompositions to Hypergraph Clique Factors: Two Formally Verified Structural Reductions"
+  version: "1.0.0"
+  authors:
+    - family-names: Kurz
+      given-names: James
+      affiliation: Independent Researcher
+      email: james.kurz@gmail.com
+      orcid: "https://orcid.org/0009-0005-1784-7675"
+  year: 2026

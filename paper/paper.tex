@@ -1,0 +1,677 @@
+\documentclass[11pt,reqno]{amsart}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs,array}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,linkcolor=blue!55!black,citecolor=green!45!black,urlcolor=blue!55!black]{hyperref}
+\hypersetup{pdfauthor={James Kurz},pdftitle={From Fractional Clique Decompositions to Hypergraph Clique Factors: Two Formally Verified Structural Reductions}}
+
+\allowdisplaybreaks
+\raggedbottom
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\cK}{\mathcal{K}}
+\newcommand{\cL}{\mathcal{L}}
+\newcommand{\ind}{\mathbf{1}}
+\newcommand{\Hom}{\operatorname{Hom}}
+\newcommand{\Tcodeg}{T_{\mathrm{codeg}}}
+\newcommand{\dSpa}{\delta_{q,r}^{\mathrm{Spa}}}
+\newcommand{\dDiv}{\delta_{q,r}^{\mathrm{Div}}}
+\newcommand{\dCov}{\delta_{q,r}^{\mathrm{Cov}}}
+\newcommand{\dSpaDiv}{\delta_{q,r}^{\mathrm{Spa,div}}}
+\newcommand{\dCovDiv}{\delta_{q,r}^{\mathrm{Cov,div}}}
+
+\title[From Fractional Decompositions to Clique Factors]{From Fractional Clique Decompositions to Hypergraph Clique Factors: Two Formally Verified Structural Reductions}
+
+\author{James Kurz}
+\address{Independent Researcher}
+\email{james.kurz@gmail.com}
+\thanks{ORCID: \href{https://orcid.org/0009-0005-1784-7675}{0009-0005-1784-7675}. Companion Lean~4.37.0 formalization and exact rational verification scripts are released under the MIT License; this manuscript is licensed under CC BY 4.0.}
+
+\date{December 30, 2026}
+
+\subjclass[2020]{Primary 05C65, 05C70; Secondary 05C15, 05D99}
+\keywords{Hypergraph Hajnal-Szemer\'edi theorem, clique factor, equitable hypergraph coloring, codegree threshold, fractional clique decomposition, Neumann series, Lean 4 formalization}
+
+\begin{document}
+
+\begin{abstract}
+For integers $q > r \ge 3$, let $\delta_{q,r}$ denote the asymptotic minimum codegree threshold forcing a spanning $K_q^{(r)}$-factor in a sufficiently large $n$-vertex $r$-uniform hypergraph $G$ with $q \mid n$. We prove and formalize in Lean~4.37.0 two elementary, black-box structural reductions from fractional edge decompositions to fractional and integral clique factors. First, a Neumann-series vertex reweighting converts any fractional $K_q^{(r)}$-decomposition into an exact, perturbation-tolerant fractional $K_q^{(r)}$-factor (realizing any demand $\|t-\ind\|_\infty \le \frac{1}{10q}$ with strictly positive vertex weights) whenever $n \ge 10q$ and $\delta_{r-1}(G) \ge (1-\frac{1}{10q})(n-r+1)$, proving $\dSpa \le \max\{\delta_{r-1}^*(K_q^{(r)}),\,1-\frac{1}{10q}\}$. Second, a merged-vertex common-link gadget yields $\dDiv \le \frac{1+\dCov}{2} \le \frac{1+\dSpa}{2}$ via $q$-extendability and lattice transferrals, bypassing the $\gcd(F)=1$ condition that fails for $K_q^{(r)}$. We also formalize the exact threshold convention bridges between $q \mid n$ and arbitrary large orders.
+
+Combining these reductions with the logarithmic fractional clique decomposition threshold (\texttt{hexagon:2612.11926}), Lang's barrier decomposition (\texttt{arXiv:2308.12281v3}), Lu--Sz\'ekely (2007), and the codegree Tur\'an lower bound yields an independent proof of
+\[
+1 - C_r \frac{\log q}{q^{r-1}} \;\le\; \delta_{q,r} \;\le\; 1 - c_r \frac{\log q}{q^{r-1}}
+\qquad(q > r \ge 3),
+\]
+and the matching equitable proper hypergraph coloring threshold (for $q \mid n$ and, for fixed $q>r$, all large $n$ with $\lceil n/q\rceil$ colors). This order was established shortly earlier by N.~Lebedev (\texttt{arXiv:2612.37665v1}, Corollary~18.5) via forbidden-intersection independent sets; our route through fractional edge decompositions is independent of both Lebedev and Delcourt--Henderson--Lesgourgues--Postle (\texttt{arXiv:2611.26513v1}).
+\end{abstract}
+
+\maketitle
+
+\section{Introduction}\label{sec:intro}
+
+A central problem in extremal combinatorics asks for the minimum degree required to partition the vertices of a dense hypergraph into vertex-disjoint copies of a fixed complete hypergraph. For $2$-uniform graphs, the classical Hajnal--Szemer\'edi theorem~\cite{HS1970} states that every graph $G$ on $n$ vertices with $q \mid n$ and minimum degree $\delta(G) \ge (1 - 1/q)n$ contains a $K_q$-factor (a spanning collection of vertex-disjoint copies of $K_q$), or equivalently, every $n$-vertex graph with maximum degree $\Delta(H) < n/q$ admits an $(n/q)$-equitable proper coloring.
+
+For $r$-uniform hypergraphs ($r$-graphs) with $r \ge 3$, let $K_q^{(r)}$ denote the complete $r$-graph on $q$ vertices, and let $\delta_{r-1}(G)$ denote the minimum $(r-1)$-degree (minimum codegree) of an $r$-graph $G$, defined as the minimum over all $(r-1)$-subsets $S \subseteq V(G)$ of the number of edges of $G$ containing $S$. The \emph{minimum codegree $K_q^{(r)}$-factor threshold} $\delta_{q,r}$ is the infimum of all $\delta \in [0, 1]$ such that every sufficiently large $n$-vertex $r$-graph $G$ with $q \mid n$ and $\delta_{r-1}(G) \ge \delta n$ admits a $K_q^{(r)}$-factor.
+
+Exact values of $\delta_{q,r}$ are known only for a few small parameter pairs, including perfect matchings ($q = r$, R\"odl, Ruci\'nski, and Szemer\'edi~\cite{RRS2009}) and $K_4^{(3)}$-factors ($\delta_{4,3} = 3/4$, established asymptotically by Lo and Markstr\"om~\cite{LM2015} and in exact form by Keevash and Mycroft~\cite[Theorem~1.1]{KM2015}, who determined the exact thresholds $3n/4 - 2$ when $8 \mid n$ and $3n/4 - 1$ otherwise for large $4 \mid n$). For general fixed $r \ge 3$ and growing $q$, the asymptotic behavior of $\delta_{q,r}$ has attracted sustained attention:
+\begin{itemize}[leftmargin=1.5em]
+\item \emph{Lower bound (codegree Tur\'an theory).} From a probabilistic construction of Kostochka, Mubayi, and Verstra\"ete~\cite{KMV2014} (noted by Glock, K\"uhn, Lo, and Osthus~\cite{GKLO2023} and matched from above by Lo and Zhao~\cite{LZ2018}), the codegree Tur\'an density for containing even a single copy of $K_q^{(r)}$ satisfies
+\[
+\Tcodeg(K_q^{(r)}) = 1 - \Theta_r\Bigl(\frac{\log q}{q^{r-1}}\Bigr).
+\]
+Since a $K_q^{(r)}$-factor contains at least one copy of $K_q^{(r)}$, this gives $\delta_{q,r} \ge 1 - C_r \log(q)/q^{r-1}$.
+\item \emph{Polynomial upper bounds.} Lu and Sz\'ekely~\cite{LS2007} showed that $\delta_{q,r} \le 1 - c_r / q^{r-1}$ for every $q > r \ge 2$ via the Lov\'asz Local Lemma in the space of random injections. Pavez-Sign\'e, Sanhueza-Matamala, and Stein~\cite{PSS2021} (and later Lang and Sanhueza-Matamala~\cite{LSM2024}) sharpened the constant to $1 - 1/(\binom{q-1}{r-1} + \binom{q-2}{r-2})$ without changing the $q^{-(r-1)}$ order.
+\item \emph{The Lo--Markstr\"om question and recent progress.} Highlighting the logarithmic gap between the Tur\'an lower bound and polynomial upper bounds, Lo and Markstr\"om~\cite[Question~1.7]{LM2015} asked how $\delta_{q,r}$ behaves for $q \ge r \ge 3$ and specifically whether, for $r = 3$, the threshold has the form $(1 - C\log q / q^2)n$ or $(1 - C / q^2)n$. In November~2026, Delcourt, Henderson, Lesgourgues, and Postle~\cite{DHLP2026} broke the $q^{-(r-1)}$ barrier: using Lang's barrier decomposition~\cite{Lang2023}, a discharging-LP analysis of the fractional factor threshold $\dSpa$, and a sparse hypergraph independent-set theorem, they proved
+\[
+\delta_{q,r} \;\le\; 1 - c_r \frac{(\log q)^{1 - 1/(r-1)}}{q^{r-1}}
+\]
+for all $q > r \ge 3$, leaving a $(\log q)^{1/(r-1)}$ gap and tentatively wondering whether the true deficit might be $\Theta_r((\log q)^{1 - 1/(r-1)} / q^{r-1})$. Shortly thereafter, on December~22, 2026, Nikita Lebedev~\cite[Section~18.3, Corollary~18.5]{Lebedev2026} established the sharp logarithmic deficit order $1 - \delta_\ell^*(r, q) = \Theta_r(\log q / q^{r-1})$ for all $2 \le \ell < r$ (which includes the codegree threshold $\ell = r - 1$ after normalizing by $\binom{n - \ell}{r - \ell}$) via a general theorem on independent sets in hypergraphs with forbidden intersections.
+\end{itemize}
+
+\subsection{Two formally verified structural reductions}\label{subsec:reductions}
+
+The core contribution of this paper is a self-contained, completely elementary transfer framework, formally verified in Lean~4.37.0, that bridges fractional edge decompositions to fractional and integral clique factors for any complete hypergraph $K_q^{(r)}$ ($q > r \ge 3$).
+
+By Lang's barrier decomposition theorem~\cite[Theorem~1.1]{Lang2023} (combined with the convention bridges established in Lemma~\ref{lem:hom-equiv} below), $\delta_{q,r}$ is the maximum of three barrier thresholds: the space threshold $\dSpa$ (fractional $K_q^{(r)}$-factors), the divisibility threshold $\dDiv$ (integral $K_q^{(r)}$-factors), and the covering threshold $\dCov$ (every vertex lies in a $q$-clique). Clearly $\dCov \le \dSpa$. A naive attempt to turn a fractional $K_q^{(r)}$-decomposition $w$ into a fractional $K_q^{(r)}$-factor by uniform scaling fails whenever $G$ is not vertex-regular, because double counting gives $\sum_{Q \ni u} w(Q) = d_G(u)/\binom{q-1}{r-1}$, which fluctuates with the vertex degree $d_G(u)$.
+
+Our first reduction resolves this irregularity exactly by reweighting each $q$-clique $Q$ by a linear sum $\sum_{v \in Q} \beta_v$ of strictly positive vertex weights. Because $r \ge 3$, double counting expresses both the diagonal sums $\sum_{Q \ni u} w(Q)$ and the off-diagonal pair sums $\sum_{Q \supseteq \{u,v\}} w(Q)$ purely in terms of $d_G(u)$ and $d_G(\{u,v\})$, independently of the specific decomposition $w$. The resulting linear system is a small $\ell_\infty$ perturbation of a rank-one shift of the identity, which we invert via Sherman--Morrison and a convergent Neumann series with explicit contraction ratio at most $2/9$.
+
+\begin{theorem}[Neumann-series reduction from decompositions to factors]\label{thm:neumann}
+Let $r \ge 3$, $q > r$, and $n \ge 10q$ be integers, and let $0 \le \gamma \le \frac{1}{10q}$. Suppose $G = (V, E)$ is a simple $r$-graph on $n$ vertices with $\delta_{r-1}(G) \ge (1 - \gamma)(n - r + 1)$ (in particular, this holds if $\delta_{r-1}(G) \ge (1 - \gamma)n$) that admits a fractional $K_q^{(r)}$-decomposition $w : \cK_q^{(r)}(G) \to \R_{\ge 0}$. Write $\alpha := \binom{n-1}{r-1} / \binom{q-1}{r-1} > 0$. Then:
+\begin{enumerate}[label=\textup{(\roman*)},leftmargin=2em]
+\item For every vertex demand vector $t \in \R^V$ with $\|t - \ind\|_\infty \le \frac{1}{10q}$, there exist strictly positive vertex weights $\beta \in \R_{>0}^V$ satisfying the explicit lower bound $\alpha \beta_u \ge \frac{3}{7q}$ for every $u \in V$, such that $\omega(Q) := w(Q) \sum_{v \in Q} \beta_v \ge 0$ satisfies $\sum_{Q \ni u} \omega(Q) = t_u$ for every $u \in V$.
+\item Taking $t = \ind$ yields an exact fractional $K_q^{(r)}$-factor $\omega : \cK_q^{(r)}(G) \to [0, 1]$ of $G$ (with $\alpha \beta_u \ge \frac{5}{7q}$).
+\item Consequently, for all integers $q > r \ge 3$,
+\begin{equation}\label{eq:spa-transfer}
+\dSpa \;\le\; \max\Bigl\{\delta_{r-1}^*(K_q^{(r)}),\; 1 - \frac{1}{10q}\Bigr\}.
+\end{equation}
+\end{enumerate}
+\end{theorem}
+
+Our second reduction handles the divisibility barrier $\dDiv$ directly from $\dCov$ (and hence from $\dSpa$), without needing any external independent-set theorem or hypergraph connectivity lemma. Given distinct vertices $u, v \in V(G)$, we merge $u$ and $v$ into a single vertex $u^*$ whose link is the intersection $L_G(u) \cap L_G(v)$, obtaining an $(n-1)$-vertex simple $r$-graph $G_{u,v}^*$ whose minimum codegree drops at most by a factor of $2$ in the missing fraction. Any $q$-clique of $G_{u,v}^*$ containing $u^*$ gives a $(q-1)$-clique $K \subseteq V(G) \setminus \{u, v\}$ extending with both $u$ and $v$, which places the transferral $\ind_u - \ind_v = \ind_{K \cup \{u\}} - \ind_{K \cup \{v\}}$ directly into the clique lattice and yields a signed integral $K_q^{(r)}$-factor whenever $q \mid n$.
+
+\begin{theorem}[Merged-vertex divisibility transfer]\label{thm:divisibility}
+For every pair of integers $q > r \ge 3$,
+\begin{equation}\label{eq:div-transfer}
+\dDiv \;\le\; \frac{1 + \dCov}{2} \;\le\; \frac{1 + \dSpa}{2}.
+\end{equation}
+\end{theorem}
+
+\begin{remark}[Bypassing the $\gcd(F) = 1$ condition in Lang~\cite{Lang2023}]\label{rem:gcd}
+In~\cite[Corollary~5.5]{Lang2023}, Lang bounds $\dDiv$ by the $q$-connectivity threshold $\delta_{q,r}^{\mathrm{Con}}$ under the hypothesis $\gcd(F) = 1$. For a complete hypergraph $F = K_q^{(r)}$, however, every strong $q$-coloring assigns exactly one vertex to each color class, so $\mathcal{D}(K_q^{(r)}) = \{0\}$ and $\gcd(K_q^{(r)}) = \infty$. At the level of individual host hypergraphs, $q$-connectivity alone does not imply an integral $K_q^{(r)}$-factor: for every integer $m \ge 2$, the unbalanced complete $q$-partite $r$-graph $K_q^{(r)}(m+1, m-1, m, \dots, m)$ on $mq$ vertices has nonempty parts and is $q$-connected (every pair of vertices in distinct parts lies in a $q$-clique), yet every $q$-clique meets each part in exactly one vertex, so no integer linear combination of $q$-cliques can realize the unequal part totals $m+1$ and $m-1$. In~\cite[Section~3]{DHLP2026}, Lemma~3.1 cites Lang's Corollary~5.5 for $K_q^{(r)}$; the cited corollary does not apply because $\gcd(K_q^{(r)}) = \infty$, though Lemma~3.3 of~\cite{DHLP2026} establishes the stronger $q$-extendability property, which suffices for $\dDiv$ via Proposition~\ref{prop:lattice-factor} (and does not invalidate the main theorem of~\cite{DHLP2026}). Theorem~\ref{thm:divisibility} provides a self-contained transfer from $\dCov$ to $q$-extendability via $G_{u,v}^*$ and proves directly in a few lines (Proposition~\ref{prop:lattice-factor}) that $q$-extendability implies a signed integral $K_q^{(r)}$-factor whenever $q \mid n$, completely avoiding any appeal to $\gcd(F) = 1$.
+\end{remark}
+
+\subsection{Independent derivation of the logarithmic clique-factor and coloring thresholds}\label{subsec:results}
+
+In this paper, all logarithms are natural. Feeding the logarithmic fractional clique decomposition upper bound of~\cite[Theorem~1.1]{Kurz2026Frac} into Theorems~\ref{thm:neumann} and~\ref{thm:divisibility}, and combining with Lang's barrier decomposition~\cite{Lang2023}, Lu and Sz\'ekely~\cite{LS2007}, and the codegree Tur\'an lower bound~\cite{KMV2014,LZ2018}, yields an independent, elementary proof of the sharp logarithmic codegree order for $K_q^{(r)}$-factors (established shortly earlier by Lebedev~\cite[Corollary~18.5]{Lebedev2026} through forbidden-intersection independent sets). Our derivation uses neither Lebedev's forbidden-intersection theorem nor the discharging-LP argument of~\cite{DHLP2026}.
+
+\begin{theorem}[Independent proof of the sharp logarithmic order for clique factors]\label{thm:main}
+For every fixed integer $r \ge 3$, there exist constants $0 < c_r \le C_r$ such that for all integers $q > r$,
+\begin{equation}\label{eq:main-theta}
+1 - C_r \frac{\log q}{q^{r-1}} \;\le\; \delta_{q,r} \;\le\; 1 - c_r \frac{\log q}{q^{r-1}}.
+\end{equation}
+In particular, $\delta_{q,r} = 1 - \Theta_r(\log q / q^{r-1})$ for fixed $r \ge 3$ and all $q > r$.
+\end{theorem}
+
+Taking complements yields the matching codegree threshold for weak proper equitable hypergraph colorings. Recall that a $t$-equitable coloring of an $r$-graph $H$ is a proper vertex coloring (no edge of $H$ is monochromatic) into $t$ color classes each of size $\lfloor |V(H)|/t \rfloor$ or $\lceil |V(H)|/t \rceil$. For fixed $q > r$, a short greedy reduction also removes the divisibility requirement $q \mid n$ across all sufficiently large $n$.
+
+\begin{corollary}[Sharp codegree threshold for equitable hypergraph colorings]\label{cor:equitable}
+For every fixed integer $r \ge 3$, there exist constants $0 < c'_r \le C'_r$ such that for every integer $q > r$:
+\begin{enumerate}[label=\textup{(\roman*)},leftmargin=2em]
+\item \emph{Divisible orders.} For all sufficiently large $n$ with $q \mid n$, every $n$-vertex $r$-graph $H$ with maximum $(r-1)$-degree
+\[
+\Delta_{r-1}(H) \;\le\; c'_r \frac{\log q}{q^{r-1}} n
+\]
+admits an $(n/q)$-equitable proper coloring (with every color class of size $q$).
+\item \emph{All sufficiently large orders.} For all sufficiently large $n$ (without assuming $q \mid n$), setting $t := \lceil n/q \rceil$, every $n$-vertex $r$-graph $H$ with
+\[
+\Delta_{r-1}(H) \;\le\; \frac{c'_r}{2} \frac{\log q}{q^{r-1}} n
+\]
+admits a $t$-equitable proper coloring (with color classes of sizes $q - 1$ and $q$).
+\item \emph{Matching lower bound.} Conversely, for every $q \ge q_0(r)$, there exist arbitrarily large $n$-vertex $r$-graphs $H$ with $q \mid n$ and $\Delta_{r-1}(H) \le C'_r (\log q / q^{r-1}) n$ that contain no independent set of size $q$, and hence admit no $(n/q)$-equitable proper coloring.
+\end{enumerate}
+\end{corollary}
+
+Combined with Lo and Zhao~\cite{LZ2018} and the fractional decomposition and near-complete edge-packing results of~\cite[Theorem~1.1 and Corollary~1.2]{Kurz2026Frac}, Theorem~\ref{thm:main} places four distinct extremal thresholds at the same asymptotic scale (fixing $r$ and $q$ before letting $n \to \infty$).
+
+\begin{corollary}[Coincidence of four codegree thresholds]\label{cor:four-thresholds}
+For every fixed integer $r \ge 3$ and $q \ge q_0(r)$, the minimum $(r-1)$-degree thresholds for:
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2em]
+\item containing a single copy of $K_q^{(r)}$ ($\Tcodeg(K_q^{(r)})$),
+\item containing a spanning $K_q^{(r)}$-factor ($\delta_{q,r}$),
+\item admitting a fractional $K_q^{(r)}$-decomposition ($\delta_{r-1}^*(K_q^{(r)})$), and
+\item containing edge-disjoint copies of $K_q^{(r)}$ covering all but $o(n^r)$ edges~\cite[Corollary~1.2]{Kurz2026Frac}
+\end{enumerate}
+all share the same asymptotic deficit order $1 - \Theta_r(\log q / q^{r-1})$.
+\end{corollary}
+
+Indeed, items~(1)--(3) follow from~\cite{LZ2018}, Theorem~\ref{thm:main}, and~\cite[Theorem~1.1]{Kurz2026Frac}, while the upper bound for item~(4) is~\cite[Corollary~1.2]{Kurz2026Frac} (via Pippenger--Spencer / R\"odl nibble rounding of fractional clique decompositions) and its matching lower bound follows because the $K_q^{(r)}$-free hosts of input~(d) in Section~\ref{sec:main-proof} have $\Theta(n^r)$ edges and zero $q$-cliques.
+
+\section{Definitions, Homomorphism Equivalence, and Threshold Conventions}\label{sec:prelims}
+
+Let $r \ge 2$ and $q > r$ be integers. A \emph{simple $r$-graph} $G = (V, E)$ consists of a finite vertex set $V$ and an edge set $E \subseteq \binom{V}{r}$. We write $\cK_q^{(r)}(G) = \{Q \in \binom{V}{q} : \binom{Q}{r} \subseteq E\}$ for the family of $q$-cliques of $G$. For any subset $S \subseteq V$, its degree is $d_G(S) := |\{e \in E : S \subseteq e\}|$. When $|S| = 1$ or $|S| = 2$, we write $d_G(u) := d_G(\{u\})$ and $d_G(\{u, v\})$. The minimum and maximum $(r-1)$-degrees are
+\[
+\delta_{r-1}(G) := \min_{S \in \binom{V}{r-1}} d_G(S),
+\qquad
+\Delta_{r-1}(G) := \max_{S \in \binom{V}{r-1}} d_G(S).
+\]
+
+\begin{definition}[Decompositions, factors, and barriers]\label{def:barriers}
+Let $G = (V, E)$ be a simple $r$-graph and $q > r$.
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2em]
+\item A \emph{fractional $K_q^{(r)}$-decomposition} of $G$ is a function $w : \cK_q^{(r)}(G) \to \R_{\ge 0}$ such that every edge $e \in E$ satisfies $\sum_{Q \in \cK_q^{(r)}(G),\, e \subseteq Q} w(Q) = 1$.
+\item A \emph{fractional $K_q^{(r)}$-factor} of $G$ is a weighting $\omega : \cK_q^{(r)}(G) \to [0, 1]$ such that every vertex $u \in V$ satisfies $\sum_{Q \in \cK_q^{(r)}(G),\, u \in Q} \omega(Q) = 1$.
+\item An \emph{integral $K_q^{(r)}$-factor} (signed integer weighting) of $G$ is a function $\omega : \cK_q^{(r)}(G) \to \Z$ such that every vertex $u \in V$ satisfies $\sum_{Q \in \cK_q^{(r)}(G),\, u \in Q} \omega(Q) = 1$. Note that negative clique weights are permitted; this is the divisibility barrier condition, not a nonnegative clique partition.
+\item $G$ is \emph{$K_q^{(r)}$-covered} if for every $u \in V$ there exists $Q \in \cK_q^{(r)}(G)$ with $u \in Q$.
+\item A \emph{$K_q^{(r)}$-factor} of $G$ is a collection $\mathcal{F} \subseteq \cK_q^{(r)}(G)$ of pairwise disjoint $q$-cliques whose union is $V$.
+\end{enumerate}
+\end{definition}
+
+For each property $\mathcal{P} \in \{\text{fractional } K_q^{(r)}\text{-decomposition},\, \text{fractional } K_q^{(r)}\text{-factor},\, K_q^{(r)}\text{-covered}\}$, let $\delta(\mathcal{P})$ denote the infimum of all $\delta \in [0, 1]$ such that every sufficiently large $n$-vertex $r$-graph $G$ with $\delta_{r-1}(G) \ge \delta n$ satisfies $\mathcal{P}$; this defines $\delta_{r-1}^*(K_q^{(r)})$, $\dSpa$, and $\dCov$, respectively. Restricting the same infimum to vertex counts $n$ satisfying $q \mid n$ defines $\dSpaDiv$, $\dCovDiv$, $\dDiv$ (for integral $K_q^{(r)}$-factors), and $\delta_{q,r}$ (for genuine $K_q^{(r)}$-factors).
+
+Because Lang~\cite{Lang2023} formulates his barrier thresholds using $\Hom(K_q^{(r)})$-tilings, normalization by $\binom{n - (r - 1)}{1} = n - r + 1$, orders restricted to $q \mid n$, and an explicit $+\mu$ density slack, we verify all five convention equivalences explicitly.
+
+\begin{lemma}[Equivalence with Lang's $\Hom(K_q^{(r)})$-tiling thresholds]\label{lem:hom-equiv}
+Let $q > r \ge 2$ and let $G$ be a simple $r$-graph.
+\begin{enumerate}[label=\textup{(\roman*)},leftmargin=2em]
+\item \emph{Injectivity.} Every homomorphism $\phi \in \Hom(K_q^{(r)}; G)$ is injective, so its image is a clique $Q \in \cK_q^{(r)}(G)$ and $|\phi^{-1}(v)| = \ind_{v \in Q}$ for every $v \in V(G)$.
+\item \emph{Homomorphism tilings.} Consequently, $G$ admits a fractional (respectively, integral) $K_q^{(r)}$-factor in the sense of Definition~\ref{def:barriers} if and only if $G$ admits a perfect fractional (respectively, integral) $\Hom(K_q^{(r)})$-tiling in the sense of Lang~\cite{Lang2023}, and $G$ is $K_q^{(r)}$-covered if and only if $G$ is $\Hom(K_q^{(r)})$-covered.
+\item \emph{Degree normalization.} Normalizing $\delta_{r-1}(G)$ by $n$ or by $\binom{n-(r-1)}{r-(r-1)} = n - r + 1$ produces the exact same infimum thresholds $\delta_{q,r}$, $\dSpa$, $\dSpaDiv$, $\dDiv$, $\dCov$, and $\dCovDiv$.
+\item \emph{Divisibility of order.} Restricting the space and covering thresholds to orders divisible by $q$ does not change their values:
+\[
+\dSpaDiv = \dSpa
+\qquad\text{and}\qquad
+\dCovDiv = \dCov.
+\]
+\item \emph{Density slack.} Defining a threshold as the infimum of all $\delta \in [0, 1]$ such that the property holds eventually at density $\delta + \mu$ for every $\mu > 0$ (with $\delta + \mu \le 1$) produces the exact same infimum as our direct eventual-property definition.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For~(i), let $x, y \in V(K_q^{(r)})$ be distinct vertices. Since $q > r$, there exists an $r$-subset $f \subseteq V(K_q^{(r)})$ containing both $x$ and $y$. Because $f$ is an edge of $K_q^{(r)}$ and $\phi$ maps edges of $K_q^{(r)}$ to edges of the simple $r$-graph $G$, $\phi(f)$ must have cardinality $r$, forcing $\phi(x) \ne \phi(y)$. Thus $\phi$ is injective, $\phi(V(K_q^{(r)})) \in \cK_q^{(r)}(G)$, and $|\phi^{-1}(v)| = \ind_{v \in \phi(V(K_q^{(r)}))}$.
+
+For~(ii), given a clique weighting $\omega : \cK_q^{(r)}(G) \to [0, 1]$ (or $\Z$), fix one bijection $\phi_Q : V(K_q^{(r)}) \to Q$ for each $Q \in \cK_q^{(r)}(G)$ and set $\tilde{\omega}(\phi_Q) = \omega(Q)$ and $\tilde{\omega}(\phi) = 0$ on all other homomorphisms; conversely, given a homomorphism weighting $\tilde{\omega}$, set $\omega(Q) := \sum_{\phi : \operatorname{im}(\phi) = Q} \tilde{\omega}(\phi)$. In the fractional case, $\omega(Q) \ge 0$ and $\sum_{Q \ni u} \omega(Q) = 1$ automatically force $\omega(Q) \le 1$ (pick any $u \in Q$). The covering equivalence is immediate from~(i).
+
+For~(iii), let $\delta_n(\mathcal{P})$ and $\delta_{\mathrm{nat}}(\mathcal{P})$ denote the infima under the $n$-normalized and $(n - r + 1)$-normalized codegree conditions, respectively. Since every $\delta \ge 0$ and $n \ge r$ satisfy $\delta n \ge \delta(n - r + 1)$, any $\delta$ valid under $(n - r + 1)$-normalization is immediately valid under $n$-normalization, giving $\delta_n(\mathcal{P}) \le \delta_{\mathrm{nat}}(\mathcal{P})$. Conversely, fix any $\delta \in [0, 1]$ valid under $n$-normalization and any $\mu > 0$ with $\delta + \mu \le 1$. Whenever
+\[
+n \;\ge\; \max\Bigl\{r,\; \frac{2(\delta + \mu)(r - 1)}{\mu}\Bigr\},
+\]
+we have $\frac{\mu}{2} n \ge (\delta + \mu)(r - 1)$, and therefore
+\[
+(\delta + \mu)(n - r + 1) \;=\; (\delta + \mu)n - (\delta + \mu)(r - 1) \;\ge\; \Bigl(\delta + \frac{\mu}{2}\Bigr)n \;\ge\; \delta n.
+\]
+Thus $\delta + \mu$ is valid under $(n - r + 1)$-normalization, so $\delta_{\mathrm{nat}}(\mathcal{P}) \le \delta + \mu$. Letting $\mu \downarrow 0$ (and noting the endpoint $\delta = 1$ is trivial since $\delta_{\mathrm{nat}}(\mathcal{P}) \le 1$) gives $\delta_{\mathrm{nat}}(\mathcal{P}) \le \delta_n(\mathcal{P})$, establishing equality.
+
+For~(iv), clearly $\dSpaDiv \le \dSpa \le 1$ and $\dCovDiv \le \dCov \le 1$. For $\dSpa$, if $\dSpaDiv = 1$ equality is trivial; otherwise choose any $\delta_0, \delta$ with $\dSpaDiv < \delta_0 < \delta < 1$. By definition of $\dSpaDiv$, there exists $N_0$ such that every simple $r$-graph on $m \ge N_0$ vertices with $q \mid m$ and minimum codegree at least $\delta_0 m$ admits a fractional $K_q^{(r)}$-factor. Choose $N_1 \ge \max\{N_0 + q,\, q + r,\, \lceil q / (\delta - \delta_0) \rceil\}$, and let $G = (V, E)$ be any $n$-vertex $r$-graph with $n \ge N_1$ and $\delta_{r-1}(G) \ge \delta n$. Put $a := n \bmod q \in \{0, \dots, q - 1\}$ and $m := n - a$, so $q \mid m$ and $m \ge N_0$. For every $a$-subset $A \in \binom{V}{a}$, deleting $A$ removes at most $a$ completions from any $(r-1)$-subset of $V \setminus A$, so the induced $m$-vertex $r$-graph $G - A$ satisfies
+\[
+\delta_{r-1}(G - A) \;\ge\; \delta n - a \;\ge\; \delta_0(n - a) \;=\; \delta_0 m,
+\]
+because $(\delta - \delta_0)n \ge q > a \ge (1 - \delta_0)a$. Hence $G - A$ admits a fractional $K_q^{(r)}$-factor $\omega_A$. Extending each $\omega_A$ by zero to $\cK_q^{(r)}(G)$ and averaging over all $A \in \binom{V}{a}$, define
+\[
+\omega(Q) := \binom{n - 1}{a}^{-1} \sum_{A \in \binom{V}{a}} \omega_A(Q) \qquad (Q \in \cK_q^{(r)}(G)).
+\]
+Clearly $\omega(Q) \ge 0$. For every vertex $u \in V$, $\sum_{Q \ni u} \omega_A(Q)$ equals $1$ if $u \notin A$ and $0$ if $u \in A$. Since exactly $\binom{n - 1}{a}$ sets $A \in \binom{V}{a}$ avoid $u$, exchanging sums gives $\sum_{Q \ni u} \omega(Q) = 1$, and nonnegativity implies $\omega(Q) \le 1$. Thus $\dSpa \le \delta$; letting $\delta \downarrow \dSpaDiv$ yields $\dSpaDiv = \dSpa$. For $\dCov$, the exact same choice of $\dCovDiv < \delta_0 < \delta < 1$ and $N_1$ shows that for any vertex $u \in V$ and any $a$-subset $A \subseteq V \setminus \{u\}$, the induced $m$-vertex $r$-graph $G - A$ is $K_q^{(r)}$-covered, placing $u$ in a $q$-clique of $G$; hence $\dCovDiv = \dCov$.
+
+For~(v), let $S \subseteq [0, 1]$ be the set of densities at which the eventual property holds directly, and let $S_{\mathrm{slack}} := \{\delta \in [0, 1] : \forall \mu > 0,\ \delta + \mu \le 1 \implies \delta + \mu \in S\}$. By monotonicity (upper closure) of $S$, we have $S \subseteq S_{\mathrm{slack}}$, so $\inf S_{\mathrm{slack}} \le \inf S$. Conversely, if $\delta \in S_{\mathrm{slack}}$ satisfied $\delta < \inf S \le 1$, then setting $\mu := (\inf S - \delta)/2 > 0$ would give $\delta + \mu \in S$ with $\delta + \mu < \inf S$, a contradiction. Thus $\inf S \le \inf S_{\mathrm{slack}}$, and the two infima agree.
+\end{proof}
+
+Combining parts~(i)--(v) of Lemma~\ref{lem:hom-equiv}, Theorem~1.1 of Lang~\cite{Lang2023} translates rigorously into our threshold conventions:
+\begin{equation}\label{eq:lang-decomp}
+\delta_{q,r} = \max\bigl\{\dSpaDiv,\; \dDiv,\; \dCovDiv\bigr\} = \max\bigl\{\dSpa,\; \dDiv,\; \dCov\bigr\}
+\qquad\text{for all } q > r \ge 2.
+\end{equation}
+Moreover, $\dCov \le \dSpa$, because if $\omega : \cK_q^{(r)}(G) \to [0, 1]$ satisfies $\sum_{Q \ni u} \omega(Q) = 1$, then at least one clique $Q \in \cK_q^{(r)}(G)$ must contain $u$. (Parts~(iv) and~(v) of Lemma~\ref{lem:hom-equiv} are also formally verified in \texttt{ThresholdTransfer.lean} as \texttt{spaThreshold\_div\_eq\_all}, \texttt{covThreshold\_div\_eq\_all}, \texttt{sInf\_slack\_eq\_sInf}, and \texttt{sInf\_div\_slack\_eq\_sInf}.)
+
+\section{Proof of the Neumann-Series Reduction (Theorem~\ref{thm:neumann})}\label{sec:neumann}
+
+We first record the elementary double-counting estimates that convert a minimum $(r-1)$-degree hypothesis into uniform bounds on vertex degrees, pair degrees, and clique-weight sums.
+
+\begin{lemma}[Double-counting degree and clique-sum identities]\label{lem:double-count}
+Let $G = (V, E)$ be a simple $r$-graph on $n \ge r \ge 3$ vertices with $\delta_{r-1}(G) \ge (1 - \gamma)(n - r + 1)$ for some $\gamma \in \R$, and let $q > r$.
+\begin{enumerate}[label=\textup{(\roman*)},leftmargin=2em]
+\item For every vertex $u \in V$,
+\begin{equation}\label{eq:vdeg-bounds}
+(1 - \gamma) \binom{n - 1}{r - 1} \;\le\; d_G(u) \;\le\; \binom{n - 1}{r - 1}.
+\end{equation}
+\item For every pair of distinct vertices $u, v \in V$,
+\begin{equation}\label{eq:pdeg-bounds}
+(1 - \gamma) \binom{n - 2}{r - 2} \;\le\; d_G(\{u, v\}) \;\le\; \binom{n - 2}{r - 2}.
+\end{equation}
+\item If $w : \cK_q^{(r)}(G) \to \R_{\ge 0}$ is a fractional $K_q^{(r)}$-decomposition of $G$, then for every $u \in V$ and every $v \in V \setminus \{u\}$,
+\begin{equation}\label{eq:clique-sums}
+\sum_{\substack{Q \in \cK_q^{(r)}(G) \\ u \in Q}} w(Q) = \frac{d_G(u)}{\binom{q - 1}{r - 1}},
+\qquad
+\sum_{\substack{Q \in \cK_q^{(r)}(G) \\ \{u, v\} \subseteq Q}} w(Q) = \frac{d_G(\{u, v\})}{\binom{q - 2}{r - 2}}.
+\end{equation}
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+The upper bounds in~\eqref{eq:vdeg-bounds} and~\eqref{eq:pdeg-bounds} are immediate since an edge containing $u$ chooses $r - 1$ additional vertices from $V \setminus \{u\}$, and an edge containing $\{u, v\}$ chooses $r - 2$ additional vertices from $V \setminus \{u, v\}$.
+
+For the lower bound in~\eqref{eq:vdeg-bounds}, count pairs $(S, e)$ with $u \in S \subseteq e$, $|S| = r - 1$, and $e \in E$. There are $\binom{n-1}{r-2}$ sets $S$ of size $r - 1$ containing $u$, each contained in at least $\delta_{r-1}(G)$ edges $e \in E$; conversely, each edge $e \ni u$ contains exactly $r - 1$ such subsets $S$. Thus
+\[
+(r - 1)\, d_G(u) \;\ge\; \binom{n - 1}{r - 2} \delta_{r-1}(G).
+\]
+Using the binomial identity $(r - 1)\binom{n-1}{r-1} = (n - r + 1)\binom{n-1}{r-2}$ and $\delta_{r-1}(G) \ge (1 - \gamma)(n - r + 1)$ yields~\eqref{eq:vdeg-bounds}.
+
+For the lower bound in~\eqref{eq:pdeg-bounds}, since $r \ge 3$, count pairs $(S, e)$ with $\{u, v\} \subseteq S \subseteq e$, $|S| = r - 1$, and $e \in E$. There are $\binom{n-2}{r-3}$ such sets $S$, each in at least $\delta_{r-1}(G)$ edges, while each edge $e \supseteq \{u, v\}$ contains exactly $r - 2$ such sets $S$. Hence
+\[
+(r - 2)\, d_G(\{u, v\}) \;\ge\; \binom{n - 2}{r - 3} \delta_{r-1}(G).
+\]
+Using $(r - 2)\binom{n-2}{r-2} = (n - r + 1)\binom{n-2}{r-3}$ yields~\eqref{eq:pdeg-bounds}.
+
+For~\eqref{eq:clique-sums}, fix $u \in V$. Every $q$-clique $Q \ni u$ contains exactly $\binom{q-1}{r-1}$ edges $e \in E$ containing $u$, and every edge $e \in E$ satisfies $\sum_{Q \supseteq e} w(Q) = 1$. Exchanging the order of summation gives
+\[
+\binom{q - 1}{r - 1} \sum_{\substack{Q \in \cK_q^{(r)}(G) \\ u \in Q}} w(Q)
+= \sum_{\substack{Q \in \cK_q^{(r)}(G) \\ u \in Q}} \sum_{\substack{e \in E \\ u \in e \subseteq Q}} w(Q)
+= \sum_{\substack{e \in E \\ u \in e}} \sum_{\substack{Q \in \cK_q^{(r)}(G) \\ e \subseteq Q}} w(Q)
+= d_G(u).
+\]
+The second identity in~\eqref{eq:clique-sums} follows identically by counting $r$-edges $e \subseteq Q$ containing $\{u, v\}$, of which there are $\binom{q-2}{r-2}$ in each $q$-clique $Q \supseteq \{u, v\}$.
+\end{proof}
+
+Next, we record the explicit Sherman--Morrison inverse and $\ell_\infty$ operator-norm bound for the model matrix $A_0$ corresponding to the complete $r$-graph $K_n^{(r)}$.
+
+\begin{lemma}[Sherman--Morrison inverse and $\ell_\infty$ norm]\label{lem:sherman-morrison}
+Let $q \ge 2$ and $n \ge 10q$ be integers, set $b := \frac{q-1}{n-1}$ and $a := 1 - b$, and define linear operators $A_0, B_0 : \R^V \to \R^V$ (with $|V| = n$) by
+\[
+(A_0 x)_u := a x_u + b \sum_{v \in V} x_v,
+\qquad
+(B_0 y)_u := \frac{1}{a}\Bigl(y_u - \frac{b}{q}\sum_{v \in V} y_v\Bigr).
+\]
+Then:
+\begin{enumerate}[label=\textup{(\roman*)},leftmargin=2em]
+\item $A_0 B_0 = B_0 A_0 = I$ and $B_0 \ind = \frac{1}{q}\ind$.
+\item For every $y \in \R^V$, $\|B_0 y\|_\infty \le \frac{20}{9}\|y\|_\infty$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Observe that $a + n b = 1 - b + n b = 1 + (n - 1)\frac{q-1}{n-1} = q$. Writing $J$ for the all-ones operator $(Jy)_u = \sum_{v \in V} y_v$ (so $J^2 = n J$), we compute
+\[
+A_0 B_0 = \frac{1}{a}(a I + b J)\Bigl(I - \frac{b}{q} J\Bigr)
+= I + \frac{b}{a}\Bigl(1 - \frac{a + nb}{q}\Bigr) J = I,
+\]
+and symmetrically $B_0 A_0 = I$. Evaluating at $y = \ind$ gives $(B_0 \ind)_u = \frac{1}{a}(1 - \frac{nb}{q}) = \frac{1}{a}\cdot\frac{a}{q} = \frac{1}{q}$.
+
+For~(ii), since $n \ge 10q$, we have $10(q - 1) < 10q - 1 \le n - 1$, so $0 < b \le \frac{1}{10}$ and $a = 1 - b \ge \frac{9}{10}$, hence $a^{-1} \le \frac{10}{9}$. Also $b / q < 1$, so $1 - b/q > 0$. For any $u \in V$, separating the $v = u$ term gives
+\[
+|(B_0 y)_u|
+= \frac{1}{a}\Bigl|\Bigl(1 - \frac{b}{q}\Bigr) y_u - \frac{b}{q}\sum_{v \ne u} y_v\Bigr|
+\le \frac{1}{a}\Bigl(1 - \frac{b}{q} + \frac{(n - 1)b}{q}\Bigr)\|y\|_\infty.
+\]
+Since $(n - 1)b = q - 1 \le q$ and $b/q > 0$, the parenthetical factor is at most $1 + \frac{q-1}{q} \le 2$, giving $\|B_0 y\|_\infty \le \frac{2}{a}\|y\|_\infty \le \frac{20}{9}\|y\|_\infty$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:neumann}]
+Set $\alpha := \binom{n-1}{r-1} / \binom{q-1}{r-1} > 0$, $b := \frac{q-1}{n-1}$, and $a := 1 - b$. For any vector $\tilde{\beta} \in \R^V$, set $\beta_v := \tilde{\beta}_v / \alpha$ and define the clique weighting
+\[
+\omega(Q) := w(Q) \sum_{v \in Q} \beta_v \qquad (Q \in \cK_q^{(r)}(G)).
+\]
+For every vertex $u \in V$, exchanging the order of summation and applying~\eqref{eq:clique-sums} gives
+\[
+\sum_{\substack{Q \in \cK_q^{(r)}(G) \\ u \in Q}} \omega(Q)
+= \sum_{v \in V} \Bigl(\frac{1}{\alpha}\sum_{\substack{Q \in \cK_q^{(r)}(G) \\ \{u, v\} \subseteq Q}} w(Q)\Bigr) \tilde{\beta}_v
+= \sum_{v \in V} \tilde{M}_{u,v} \tilde{\beta}_v,
+\]
+where the $V \times V$ matrix $\tilde{M}$ has entries
+\[
+\tilde{M}_{u,u} = \frac{d_G(u)}{\binom{n-1}{r-1}},
+\qquad
+\tilde{M}_{u,v} = \frac{\binom{q-1}{r-1}}{\binom{n-1}{r-1}}\cdot\frac{d_G(\{u,v\})}{\binom{q-2}{r-2}}
+= b\cdot\frac{d_G(\{u,v\})}{\binom{n-2}{r-2}} \quad (u \ne v).
+\]
+Here we used the exact binomial ratio identities $\binom{q-1}{r-1}/\binom{q-2}{r-2} = (q-1)/(r-1)$ and $\binom{n-2}{r-2}/\binom{n-1}{r-1} = (r-1)/(n-1)$, whose product is $b = (q-1)/(n-1)$.
+
+Write $\tilde{M} = A_0 - E$, where $A_0$ is the operator of Lemma~\ref{lem:sherman-morrison} (which has diagonal entries $a + b = 1$ and off-diagonal entries $b$). By Lemma~\ref{lem:double-count}(i)--(ii), the error matrix $E = A_0 - \tilde{M}$ satisfies
+\[
+0 \le E_{u,u} \le \gamma,
+\qquad
+0 \le E_{u,v} \le \gamma b \quad (u \ne v).
+\]
+Therefore, for every $u \in V$, the row $\ell_1$-norm of $E$ is at most
+\[
+\sum_{v \in V} |E_{u,v}| \le \gamma + (n - 1)\gamma b = \gamma + \gamma(q - 1) = \gamma q \le \frac{1}{10},
+\]
+so $\|E x\|_\infty \le \frac{1}{10}\|x\|_\infty$ for all $x \in \R^V$.
+
+Combining this with Lemma~\ref{lem:sherman-morrison}(ii), the linear operator $T := B_0 E$ satisfies
+\begin{equation}\label{eq:contraction}
+\|T x\|_\infty = \|B_0(E x)\|_\infty \le \frac{20}{9}\cdot\frac{1}{10}\|x\|_\infty = \frac{2}{9}\|x\|_\infty.
+\end{equation}
+Given any target vector $t \in \R^V$ with $\|t - \ind\|_\infty \le \frac{1}{10q}$, the affine map $\Phi(x) := B_0 t + T x$ is a $\frac{2}{9}$-contraction on the complete metric space $(\R^V, \|\cdot\|_\infty)$. By the Banach fixed-point theorem (equivalently, the convergent Neumann series $\tilde{\beta} = \sum_{k=0}^\infty T^k(B_0 t)$), there exists a unique fixed point $\tilde{\beta} \in \R^V$ satisfying $\tilde{\beta} = B_0 t + B_0 E \tilde{\beta}$. Applying $A_0$ to both sides and using Lemma~\ref{lem:sherman-morrison}(i) yields $A_0 \tilde{\beta} = t + E \tilde{\beta}$, hence
+\[
+\tilde{M}\tilde{\beta} = (A_0 - E)\tilde{\beta} = t.
+\]
+
+It remains to verify strict positivity $\tilde{\beta}_u > 0$ for every $u \in V$. By Lemma~\ref{lem:sherman-morrison}(i)--(ii),
+\[
+\Bigl\|B_0 t - \frac{1}{q}\ind\Bigr\|_\infty = \|B_0(t - \ind)\|_\infty \le \frac{20}{9}\cdot\frac{1}{10q} = \frac{2}{9q},
+\]
+so $\|B_0 t\|_\infty \le \frac{1}{q} + \frac{2}{9q} = \frac{11}{9q}$. From $\tilde{\beta} = B_0 t + T\tilde{\beta}$ and~\eqref{eq:contraction} we obtain $\|\tilde{\beta}\|_\infty \le \|B_0 t\|_\infty + \frac{2}{9}\|\tilde{\beta}\|_\infty$, whence $\|\tilde{\beta}\|_\infty \le \frac{9}{7}\|B_0 t\|_\infty \le \frac{11}{7q}$. Consequently,
+\[
+\|\tilde{\beta} - B_0 t\|_\infty = \|T\tilde{\beta}\|_\infty \le \frac{2}{9}\cdot\frac{11}{7q} = \frac{22}{63q},
+\]
+and therefore every coordinate satisfies
+\[
+\alpha \beta_u \;=\; \tilde{\beta}_u \;\ge\; \frac{1}{q} - \frac{2}{9q} - \frac{22}{63q} = \frac{3}{7q} \;>\; 0.
+\]
+(When $t = \ind$, $B_0 t = \frac{1}{q}\ind$ gives the sharper bound $\|\tilde{\beta}\|_\infty \le \frac{9}{7q}$ and $\alpha \beta_u = \tilde{\beta}_u \ge \frac{5}{7q} > 0$.) Thus $\beta_v = \tilde{\beta}_v / \alpha > 0$ for all $v \in V$, so $\omega(Q) = w(Q)\sum_{v \in Q} \beta_v \ge 0$ for all $Q \in \cK_q^{(r)}(G)$ and $\sum_{Q \ni u} \omega(Q) = (\tilde{M}\tilde{\beta})_u = t_u$. This proves~(i).
+
+For~(ii), setting $t = \ind$ gives $\omega(Q) \ge 0$ and $\sum_{Q \ni u} \omega(Q) = 1$ for every $u \in V$. Since every $Q \in \cK_q^{(r)}(G)$ is nonempty, choosing any $u \in Q$ gives $\omega(Q) \le \sum_{Q' \ni u} \omega(Q') = 1$, so $\omega(Q) \in [0, 1]$.
+
+For~(iii), let $M := \max\{\delta_{r-1}^*(K_q^{(r)}),\, 1 - \frac{1}{10q}\}$ and take any $\delta \in (M, 1]$. Set $\gamma := 1 - \delta$, so $0 \le \gamma < \frac{1}{10q}$. Since $\delta > \delta_{r-1}^*(K_q^{(r)})$, there exists $N_0$ such that every $n$-vertex $r$-graph $G$ with $n \ge N_0$ and $\delta_{r-1}(G) \ge \delta n$ admits a fractional $K_q^{(r)}$-decomposition. For all $n \ge \max(N_0, 10q)$, we also have $\delta_{r-1}(G) \ge (1 - \gamma)n \ge (1 - \gamma)(n - r + 1)$, so part~(ii) produces a fractional $K_q^{(r)}$-factor of $G$. Hence $\dSpa \le \delta$. Letting $\delta \downarrow M$ establishes~\eqref{eq:spa-transfer}.
+\end{proof}
+
+\section{Proof of the Merged-Vertex Divisibility Transfer (Theorem~\ref{thm:divisibility})}\label{sec:divisibility}
+
+We now show that overcoming the covering barrier at missing density $2\gamma$ forces $q$-extendability and hence a signed integral $K_q^{(r)}$-factor at missing density $\gamma$.
+
+\begin{definition}[$q$-extendability]\label{def:q-ext}
+An $r$-graph $G = (V, E)$ is \emph{$q$-extendable} if for every pair of distinct vertices $u, v \in V$, there exists a $(q-1)$-subset $K \subseteq V \setminus \{u, v\}$ such that both $K \cup \{u\}$ and $K \cup \{v\}$ belong to $\cK_q^{(r)}(G)$.
+\end{definition}
+
+\begin{lemma}[Merged-vertex common-link gadget]\label{lem:merged}
+Let $G = (V, E)$ be a simple $r$-graph on $n \ge r \ge 3$ vertices with minimum codegree $\delta_{r-1}(G) \ge d$, and let $u, v \in V$ be distinct vertices. Define the $(n-1)$-vertex simple $r$-graph $G_{u,v}^*$ on vertex set $V^* := V \setminus \{v\}$ with edge set $E^*$ consisting of:
+\begin{itemize}[leftmargin=1.5em]
+\item all $e \in E$ with $u \notin e$ and $v \notin e$, and
+\item all $S \cup \{u\}$ with $S \in \binom{V \setminus \{u, v\}}{r - 1}$ such that both $S \cup \{u\} \in E$ and $S \cup \{v\} \in E$.
+\end{itemize}
+Then:
+\begin{enumerate}[label=\textup{(\roman*)},leftmargin=2em]
+\item Every $(r-1)$-subset $T \subseteq V^*$ satisfies $d_{G_{u,v}^*}(T) \ge d - 2$ when $u \notin T$, and $d_{G_{u,v}^*}(T) \ge 2d - (n - r + 2)$ when $u \in T$.
+\item If $d \ge (1 - \gamma)n$ with $0 \le \gamma \le 1/2$, then
+\begin{equation}\label{eq:merged-codeg}
+\delta_{r-1}(G_{u,v}^*) \;\ge\; (1 - 2\gamma)(n - 1) - 2.
+\end{equation}
+\item If $u$ belongs to a $q$-clique $Q^* \in \cK_q^{(r)}(G_{u,v}^*)$, then $K := Q^* \setminus \{u\} \subseteq V \setminus \{u, v\}$ has $|K| = q - 1$ and satisfies $K \cup \{u\}, K \cup \{v\} \in \cK_q^{(r)}(G)$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For~(i), take any $T \in \binom{V^*}{r-1}$.
+\begin{itemize}[leftmargin=1.5em]
+\item \emph{Case 1: $u \notin T$.} Then $T \subseteq V \setminus \{u, v\}$. Every edge $e \in E$ containing $T$ whose $r$-th vertex lies outside $\{u, v\}$ belongs to $E^*$. Since $d_G(T) \ge d$ and at most two edges containing $T$ use $u$ or $v$, we obtain $d_{G_{u,v}^*}(T) \ge d - 2$.
+\item \emph{Case 2: $u \in T$.} Write $T = S \cup \{u\}$ with $S \in \binom{V \setminus \{u, v\}}{r - 2}$, and set $U := V \setminus (S \cup \{u, v\})$, so $|U| = n - r$. Define
+\[
+N_u := \{x \in U : S \cup \{u, x\} \in E\},
+\qquad
+N_v := \{x \in U : S \cup \{v, x\} \in E\}.
+\]
+In $G$, the $(r-1)$-set $S \cup \{u\}$ has at least $d$ extensions in $V \setminus (S \cup \{u\}) = U \cup \{v\}$, so $|N_u| \ge d - 1$; symmetrically, $|N_v| \ge d - 1$. Every $x \in N_u \cap N_v$ yields an edge $T \cup \{x\} \in E^*$, and because $N_u \cup N_v \subseteq U$, we conclude
+\[
+d_{G_{u,v}^*}(T) \;\ge\; |N_u \cap N_v| = |N_u| + |N_v| - |N_u \cup N_v| \;\ge\; 2(d - 1) - (n - r) = 2d - (n - r + 2).
+\]
+\end{itemize}
+
+For~(ii), suppose $d \ge (1 - \gamma)n$ with $0 \le \gamma \le 1/2$. In Case~1,
+\[
+d - 2 \;\ge\; (1 - \gamma)n - 2 = (1 - 2\gamma)(n - 1) - 2 + \gamma n + (1 - 2\gamma) \;\ge\; (1 - 2\gamma)(n - 1) - 2.
+\]
+In Case~2, using $r \ge 3$,
+\[
+2d - (n - r + 2) \;\ge\; 2(1 - \gamma)n - n + r - 2 = (1 - 2\gamma)n + (r - 2) \;\ge\; (1 - 2\gamma)(n - 1),
+\]
+since $r - 2 \ge 1 \ge 1 - 2\gamma$. Both cases therefore satisfy~\eqref{eq:merged-codeg}.
+
+For~(iii), let $K := Q^* \setminus \{u\} \subseteq V \setminus \{u, v\}$, so $|K| = q - 1$. Every $r$-subset $e \subseteq K$ lies in $E^*$ and avoids $u$, so $e \in E$. Every $(r-1)$-subset $S \subseteq K$ satisfies $S \cup \{u\} \subseteq Q^*$, hence $S \cup \{u\} \in E^*$, which by definition means both $S \cup \{u\} \in E$ and $S \cup \{v\} \in E$. Thus both $K \cup \{u\}$ and $K \cup \{v\}$ are $q$-cliques of $G$.
+\end{proof}
+
+\begin{proposition}[Transferral-lattice integral factor from $q$-extendability]\label{prop:lattice-factor}
+Let $G = (V, E)$ be a simple $r$-graph on $n \ge 2$ vertices with $q \mid n$ ($q \ge 1$). If $G$ is $q$-extendable, then $G$ admits an integral $K_q^{(r)}$-factor $\omega : \cK_q^{(r)}(G) \to \Z$.
+\end{proposition}
+
+\begin{proof}
+Write $n = mq$ ($m \ge 1$) and partition $V = P_1 \sqcup \dots \sqcup P_m$ into $m$ parts of size $q$. Since $n \ge 2$, fix any two distinct vertices $u_0, v_0 \in V$. By $q$-extendability, there is $K_0 \subseteq V \setminus \{u_0, v_0\}$ of size $q - 1$ such that $Q_0 := K_0 \cup \{u_0\} \in \cK_q^{(r)}(G)$. For each $i \in \{1, \dots, m\}$, fix a bijection $\sigma_i : Q_0 \to P_i$.
+
+For every ordered pair $(a, b) \in V \times V$, define an integer transferral weight $\tau_{a,b} : \cK_q^{(r)}(G) \to \Z$ as follows: if $a = b$, set $\tau_{a,a} \equiv 0$; if $a \ne b$, choose $K_{a,b} \subseteq V \setminus \{a, b\}$ witnessing $q$-extendability for $(a, b)$ and set
+\[
+\tau_{a,b}(Q) := \ind_{\{Q = K_{a,b} \cup \{a\}\}} - \ind_{\{Q = K_{a,b} \cup \{b\}\}}.
+\]
+Because $K_{a,b}$ avoids both $a$ and $b$, for every vertex $w \in V$ we have
+\[
+\sum_{\substack{Q \in \cK_q^{(r)}(G) \\ w \in Q}} \tau_{a,b}(Q)
+= \ind_{\{w \in K_{a,b} \cup \{a\}\}} - \ind_{\{w \in K_{a,b} \cup \{b\}\}}
+= \ind_{\{w = a\}} - \ind_{\{w = b\}}.
+\]
+Now define $\omega : \cK_q^{(r)}(G) \to \Z$ by
+\[
+\omega(Q) := m \cdot \ind_{\{Q = Q_0\}} + \sum_{i=1}^m \sum_{x \in Q_0} \tau_{\sigma_i(x),\, x}(Q).
+\]
+Then for every vertex $w \in V$,
+\begin{align*}
+\sum_{\substack{Q \in \cK_q^{(r)}(G) \\ w \in Q}} \omega(Q)
+&= m \cdot \ind_{\{w \in Q_0\}} + \sum_{i=1}^m \sum_{x \in Q_0} \bigl(\ind_{\{w = \sigma_i(x)\}} - \ind_{\{w = x\}}\bigr) \\
+&= m \cdot \ind_{\{w \in Q_0\}} + \sum_{i=1}^m \bigl(\ind_{\{w \in P_i\}} - \ind_{\{w \in Q_0\}}\bigr)
+= \sum_{i=1}^m \ind_{\{w \in P_i\}} = 1,
+\end{align*}
+so $\omega$ is a signed integral $K_q^{(r)}$-factor of $G$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:divisibility}]
+Set $M := \frac{1 + \dCov}{2} \in [\frac{1}{2}, 1]$, and take any $\delta \in (M, 1]$. Write $\gamma := 1 - \delta$, so $0 \le \gamma < \frac{1}{2}$ and $1 - 2\gamma = 2\delta - 1 > \dCov$. Choose $\delta' \in (\dCov,\, 1 - 2\gamma)$ and let $\eta := (1 - 2\gamma) - \delta' > 0$.
+
+By definition of $\dCov$, there exists $N_0$ such that every simple $r$-graph $H$ on $m \ge N_0$ vertices with $\delta_{r-1}(H) \ge \delta' m$ is $K_q^{(r)}$-covered. Set $N_1 := \max(N_0 + 1,\, r + 2,\, \lceil 2/\eta \rceil + 1)$. Take any integer $n \ge N_1$ with $q \mid n$ and any $n$-vertex $r$-graph $G$ with $\delta_{r-1}(G) \ge \delta n = (1 - \gamma)n$. For every pair of distinct vertices $u, v \in V(G)$, Lemma~\ref{lem:merged}(ii) gives
+\[
+\delta_{r-1}(G_{u,v}^*) \;\ge\; (1 - 2\gamma)(n - 1) - 2 \;\ge\; (1 - 2\gamma - \eta)(n - 1) = \delta'(n - 1),
+\]
+because $n - 1 \ge 2/\eta$. Since $n - 1 \ge N_0$, the $(n-1)$-vertex $r$-graph $G_{u,v}^*$ is $K_q^{(r)}$-covered; in particular, $u$ lies in a $q$-clique of $G_{u,v}^*$. By Lemma~\ref{lem:merged}(iii), $G$ is $q$-extendable, and Proposition~\ref{prop:lattice-factor} yields an integral $K_q^{(r)}$-factor of $G$. Hence $\dDiv \le \delta$. Letting $\delta \downarrow M$ proves $\dDiv \le \frac{1 + \dCov}{2}$, and $\dCov \le \dSpa$ gives the second inequality in~\eqref{eq:div-transfer}.
+\end{proof}
+
+\section{Proof of Theorem~\ref{thm:main} and Corollary~\ref{cor:equitable}}\label{sec:main-proof}
+
+We assemble Theorem~\ref{thm:main} from Theorems~\ref{thm:neumann} and~\ref{thm:divisibility} together with four inputs from the literature:
+\begin{enumerate}[label=\textup{(\alph*)},leftmargin=2em]
+\item \emph{Lang's barrier decomposition~\cite[Theorem~1.1]{Lang2023}:} For all $q > r \ge 3$, $\delta_{q,r} = \max\{\dSpaDiv,\allowbreak \dDiv,\allowbreak \dCovDiv\}$, which by Lemma~\ref{lem:hom-equiv} equals $\max\{\dSpa, \dDiv, \dCov\}$.
+\item \emph{Logarithmic fractional clique decomposition threshold~\cite[Theorem~1.1]{Kurz2026Frac}:} For every fixed $r \ge 3$, there exist $c_r^{\mathrm{M2}} > 0$ and an integer $q_0(r) > r$ such that $\delta_{r-1}^*(K_q^{(r)}) \le 1 - c_r^{\mathrm{M2}} \frac{\log q}{q^{r-1}}$ for all $q \ge q_0(r)$.
+\item \emph{Polynomial upper bound for small $q$ (Lu--Sz\'ekely~\cite{LS2007}):} For every fixed $r \ge 3$, there exists $c_r^{\mathrm{LS}} > 0$ such that $\delta_{q,r} \le 1 - \frac{c_r^{\mathrm{LS}}}{q^{r-1}}$ for all $q > r$.
+\item \emph{Codegree Tur\'an lower bound (Kostochka--Mubayi--Verstra\"ete~\cite{KMV2014}, Lo--Zhao~\cite{LZ2018}, and~\cite[Proposition~2.1]{Kurz2026Frac}):} For every fixed $r \ge 3$, there exists $C_r^{(0)} > 0$ such that for every $q \ge q_0(r)$, there are arbitrarily large $K_q^{(r)}$-free $r$-graphs $G_s$ on $n = M s$ vertices ($s \ge 1$) with $\delta_{r-1}(G_s) \ge (1 - C_r^{(0)} \frac{\log q}{q^{r-1}})n$. Taking $q \mid s$ ensures $q \mid n$, so $\delta_{q,r} \ge 1 - C_r^{(0)} \frac{\log q}{q^{r-1}}$ for all $q \ge q_0(r)$.
+\end{enumerate}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main}]
+Fix an integer $r \ge 3$, and let $q_0 = q_0(r) > r$, $c_r^{\mathrm{M2}} > 0$, $c_r^{\mathrm{LS}} > 0$, and $C_r^{(0)} > 0$ be the constants in~(b)--(d). Define
+\[
+c_r := \min\Bigl\{\frac{c_r^{\mathrm{M2}}}{2},\; \frac{1}{20},\; \frac{c_r^{\mathrm{LS}}}{\log q_0}\Bigr\} > 0,
+\qquad
+C_r := \max\Bigl\{C_r^{(0)},\; c_r,\; \frac{q_0^{r-1}}{\log 4}\Bigr\} \ge c_r.
+\]
+Let $q > r$ be any integer (so $q \ge 4$ and $\log q \ge \log 4 > 0$).
+
+\emph{Upper bound.} We consider two ranges of $q$.
+\begin{itemize}[leftmargin=1.5em]
+\item \emph{Case $q \ge q_0$.} Since $\dCov \le \dSpa \le 1$, Lang's identity~\eqref{eq:lang-decomp} and Theorem~\ref{thm:divisibility} give
+\[
+\delta_{q,r} = \max\{\dSpa, \dDiv, \dCov\} \le \frac{1 + \dSpa}{2}.
+\]
+By Theorem~\ref{thm:neumann}(iii), $\dSpa \le \max\{\delta_{r-1}^*(K_q^{(r)}),\, 1 - \frac{1}{10q}\}$. Using $\log q \le q$ and $q^{r-1} \ge q^2$ (since $r \ge 3$), we have $\frac{\log q}{q^{r-1}} \le \frac{1}{q}$. Because $2c_r \le \frac{1}{10}$, it follows that $2c_r \frac{\log q}{q^{r-1}} \le \frac{1}{10q}$, and because $2c_r \le c_r^{\mathrm{M2}}$, input~(b) gives $\delta_{r-1}^*(K_q^{(r)}) \le 1 - 2c_r \frac{\log q}{q^{r-1}}$. Therefore
+\[
+\dSpa \;\le\; 1 - 2c_r \frac{\log q}{q^{r-1}},
+\]
+and substituting into $\delta_{q,r} \le \frac{1 + \dSpa}{2}$ yields $\delta_{q,r} \le 1 - c_r \frac{\log q}{q^{r-1}}$.
+\item \emph{Case $r < q < q_0$.} Since $\log q \le \log q_0$ and $c_r \le c_r^{\mathrm{LS}} / \log q_0$, we have $c_r \log q \le c_r^{\mathrm{LS}}$. Input~(c) immediately gives
+\[
+\delta_{q,r} \;\le\; 1 - \frac{c_r^{\mathrm{LS}}}{q^{r-1}} \;\le\; 1 - c_r \frac{\log q}{q^{r-1}}.
+\]
+\end{itemize}
+
+\emph{Lower bound.} If $q \ge q_0$, then input~(d) and $C_r \ge C_r^{(0)}$ give $\delta_{q,r} \ge 1 - C_r \frac{\log q}{q^{r-1}}$. If $r < q < q_0$, then $q^{r-1} \le q_0^{r-1}$ and $\log q \ge \log 4$, so $C_r \frac{\log q}{q^{r-1}} \ge \frac{q_0^{r-1}}{\log 4} \cdot \frac{\log 4}{q_0^{r-1}} = 1$, whence $1 - C_r \frac{\log q}{q^{r-1}} \le 0 \le \delta_{q,r}$.
+\end{proof}
+
+\begin{remark}[Improving the factor of $1/2$ via~\cite{DHLP2026}]
+Our proof of Theorem~\ref{thm:main} is completely independent of both~\cite{Lebedev2026} and~\cite{DHLP2026}, losing only a factor of $1/2$ in $c_r$ through Theorem~\ref{thm:divisibility}. If one additionally imports the independent $q$-extendability bound $\dDiv \le 1 - c_r^{\mathrm{Div}} \frac{\log q}{q^{r-1}}$ of~\cite[Lemma~3.3]{DHLP2026} (coupled with Proposition~\ref{prop:lattice-factor}), then $c_r^{\mathrm{M2}}/2$ can be replaced by $\min(c_r^{\mathrm{M2}}, c_r^{\mathrm{Div}})$.
+\end{remark}
+
+\begin{proof}[Proof of Corollary~\ref{cor:equitable}]
+Fix $r \ge 3$ and let $0 < c_r \le C_r$ be the constants from Theorem~\ref{thm:main}. Set $c'_r := c_r / 2$ and $C'_r := C_r$.
+
+For~(i), fix $q > r$ and write $\gamma := c_r \frac{\log q}{q^{r-1}} > 0$. By Theorem~\ref{thm:main}, $\delta_{q,r} \le 1 - \gamma < 1 - \frac{3}{4}\gamma$. Hence there exists $N_1$ such that every $n$-vertex $r$-graph $G$ with $n \ge N_1$, $q \mid n$, and $\delta_{r-1}(G) \ge (1 - \frac{3}{4}\gamma)n$ admits a $K_q^{(r)}$-factor. Choose $N_0 := \max(N_1, r, \lceil 4(r-1)/\gamma \rceil)$. Let $H$ be an $n$-vertex $r$-graph with $n \ge N_0$, $q \mid n$, and $\Delta_{r-1}(H) \le c'_r \frac{\log q}{q^{r-1}} n = \frac{\gamma}{2} n$, and let $G := H^c = (V(H), \binom{V(H)}{r} \setminus E(H))$ be its complement. For every $(r-1)$-subset $S \subseteq V(H)$,
+\[
+d_G(S) = (n - r + 1) - d_H(S) \ge n - (r - 1) - \frac{\gamma}{2} n \ge \Bigl(1 - \frac{3}{4}\gamma\Bigr)n,
+\]
+because $n \ge 4(r - 1)/\gamma$ implies $r - 1 \le \frac{\gamma}{4} n$. Therefore $G$ admits a $K_q^{(r)}$-factor $\mathcal{F}$, partitioning $V(H)$ into $n/q$ sets of size $q$ that are cliques in $H^c$ and hence independent sets in $H$. Assigning each set in $\mathcal{F}$ a distinct color yields an $(n/q)$-equitable proper coloring of $H$.
+
+For~(ii), fix $q > r$, let $N_0 = N_0(r, q)$ be the threshold from part~(i), and set $N_2 := \max\{2N_0 + 2q^2,\, 2q^2 + 2q\}$. Let $H$ be any $n$-vertex $r$-graph with $n \ge N_2$ and $\Delta_{r-1}(H) \le \frac{c'_r}{2} \frac{\log q}{q^{r-1}} n$. Put $t := \lceil n / q \rceil$ and $b := t q - n \in \{0, \dots, q - 1\}$. We greedily extract $b$ pairwise disjoint independent $(q - 1)$-sets $I_1, \dots, I_b$ as follows: at step $j \in \{1, \dots, b\}$, having removed $(j - 1)(q - 1) < q^2$ vertices, let $H_j$ be the induced subgraph on the remaining $n_j := n - (j - 1)(q - 1)$ vertices, and choose any induced subgraph $H'_j$ of $H_j$ on $m_j := q \lfloor n_j / q \rfloor$ vertices. Since $n - m_j < q^2 + q \le n/2$, we have $m_j \ge N_0$ and $q \mid m_j$, as well as
+\[
+\Delta_{r-1}(H'_j) \;\le\; \Delta_{r-1}(H) \;\le\; \frac{c'_r}{2} \frac{\log q}{q^{r-1}} n \;\le\; c'_r \frac{\log q}{q^{r-1}} m_j.
+\]
+Part~(i) provides an $(m_j / q)$-equitable proper coloring of $H'_j$; take $I_j$ to be any $(q - 1)$-subset of one of its color classes. After removing $I_1 \cup \dots \cup I_b$, the remaining induced subgraph $H_{\mathrm{rem}}$ has order
+\[
+n_{\mathrm{rem}} \;=\; n - b(q - 1) \;=\; (tq - b) - b(q - 1) \;=\; q(t - b),
+\]
+which is divisible by $q$ and satisfies $n_{\mathrm{rem}} \ge n - q^2 \ge \max\{N_0,\, n/2\}$. Hence $\Delta_{r-1}(H_{\mathrm{rem}}) \le c'_r \frac{\log q}{q^{r-1}} n_{\mathrm{rem}}$, so part~(i) partitions $V(H_{\mathrm{rem}})$ into $t - b$ pairwise disjoint independent $q$-sets. Together with $I_1, \dots, I_b$, these form $t$ pairwise disjoint independent sets covering $V(H)$ of sizes $q - 1$ and $q$. Because $n \ge 2q^2$ implies $t \ge 2q > b$, we have $t(q - 1) \le n \le tq$, so every class has size $\lfloor n/t \rfloor$ or $\lceil n/t \rceil$, yielding a $t$-equitable proper coloring of $H$.
+
+For~(iii), take the complements $H_s := G_s^c$ of the $K_q^{(r)}$-free $r$-graphs $G_s$ from input~(d) with $q \mid n$. Then $\Delta_{r-1}(H_s) \le n - \delta_{r-1}(G_s) \le C_r \frac{\log q}{q^{r-1}} n$, yet $H_s$ contains no independent set of size $q$ because $G_s$ is $K_q^{(r)}$-free.
+\end{proof}
+
+\section{Scope, Verification, and Open Problems}\label{sec:scope}
+
+\subsection{Honest scope and dependency structure}\label{subsec:scope}
+
+To keep the logical architecture completely transparent, Table~\ref{tab:scope} separates the components proved and machine-verified in the present work from the external results invoked in Section~\ref{sec:main-proof}.
+
+\begin{table}[ht]
+\centering
+\caption{Logical decomposition and verification status of Theorems~\ref{thm:neumann}, \ref{thm:divisibility}, and~\ref{thm:main}, and Corollary~\ref{cor:equitable}.}
+\label{tab:scope}
+\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{4.3cm}>{\raggedright\arraybackslash}p{5.5cm}>{\raggedright\arraybackslash}p{5.1cm}@{}}
+\toprule
+\textbf{Component} & \textbf{Mathematical content} & \textbf{Verification status} \\
+\midrule
+Neumann-series reduction (Theorem~\ref{thm:neumann}) &
+Exact double counting, Sherman--Morrison inverse, $\|B_0 E\|_\infty \le 2/9$, explicit positive $\beta$ ($\alpha \beta_u \ge \frac{3}{7q}$), uniform and perturbed fractional $K_q^{(r)}$-factors &
+Proved here; Lean~4.37.0 (\texttt{NeumannReduction.lean}) + exact $\mathbb{Q}$ Python verifier \\
+\addlinespace
+Merged-vertex divisibility transfer (Theorem~\ref{thm:divisibility}) &
+Common-link gadget $G_{u,v}^*$, case-specific and real codegree bounds, $q$-extendability, transferral-lattice signed integral factor &
+Proved here; Lean~4.37.0 (\texttt{DivisibilityTransfer.lean}) + exact $\mathbb{Q}$ Python verifier \\
+\addlinespace
+Threshold conventions, assembly, and coloring (Sections~\ref{sec:prelims} and~\ref{sec:main-proof}) &
+Lang $+\mu$-slack and $q \mid n \iff \text{all } n$ bridges ($\dSpaDiv = \dSpa$, $\dCovDiv = \dCov$), threshold transfers, all-$q$ order deduction, complement coloring duality &
+Proved here; Lean~4.37.0 (\texttt{ThresholdTransfer.lean}, taking external theorems as explicit hypotheses) \\
+\addlinespace
+External inputs (a)--(d) &
+Lang~\cite{Lang2023} Theorem~1.1; fractional decomposition~\cite{Kurz2026Frac} Theorem~1.1; Lu--Sz\'ekely~\cite{LS2007}; KMV~\cite{KMV2014} / Lo--Zhao~\cite{LZ2018} &
+Cited literature (unformalized in this repository; note~\cite{Kurz2026Frac} is a preprint with its own companion Lean~4 core) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Two limitations should be noted explicitly. First, the asymptotic threshold $q_0(r)$ and constant $c_r^{\mathrm{M2}}$ inherited from~\cite{Kurz2026Frac} are explicit but astronomically weak at small $q$ (for instance, $c_3^{\mathrm{M2}} = 10^{-34}$ and $q_0(3) > \exp(5 \times 10^{11})$), so Theorem~\ref{thm:main} obtains the asymptotic order in $q$ for fixed $r \ge 3$ without optimizing quantitative constants. Second, because~\cite{Kurz2026Frac} is a recent preprint, Theorem~\ref{thm:main} inherits its dependence on~\cite[Theorem~1.1]{Kurz2026Frac} (as well as Lang~\cite[Theorem~1.1]{Lang2023}); by contrast, Theorems~\ref{thm:neumann} and~\ref{thm:divisibility} and the convention bridges in Lemma~\ref{lem:hom-equiv} are completely unconditional, self-contained, and machine-checked.
+
+\subsection{Lean~4.37.0 formalization and deterministic verification}\label{subsec:verification}
+
+The proofs, reductions, and adversarial checks in this paper were developed with AI assistance and verified against independent machine-checked artifacts. No claim is made that every verification step was carried out solely by unaided manual calculation.
+
+\begin{itemize}[leftmargin=1.5em]
+\item \emph{Lean~4.37.0 formalization (\texttt{HypergraphHajnalSzemeredi}).} A standalone Lean~4.37.0 library (5 \texttt{.lean} files, 3,276 lines, every file beginning with a Lean~4 \texttt{module} header) formalizes:
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=1.8em]
+\item \texttt{NeumannReduction.lean} (1,227 lines, in \texttt{Hypergraph\allowbreak Hajnal\allowbreak Szemeredi/}): finite simple $r$-graphs, double-counting vertex and pair degree bounds, fractional clique-decomposition sum identities, Sherman--Morrison inversion, $\ell_\infty$ contraction $\|B_0 E\|_\infty \le 2/9$, and Banach fixed-point existence of explicit strictly positive vertex weights $\beta_u > 0$ with $\alpha \beta_u \ge \frac{3}{7q}$ and reweighting formula $\omega(Q) = w(Q)\sum_{v \in Q} \beta_v$ ({\small\texttt{weighted\allowbreak Frac\allowbreak Factor\allowbreak\_of\allowbreak\_frac\allowbreak Decomp\allowbreak\_explicit}}, {\small\texttt{weighted\allowbreak Frac\allowbreak Factor\allowbreak\_of\allowbreak\_frac\allowbreak Decomp}}, {\small\texttt{frac\allowbreak Factor\allowbreak\_of\allowbreak\_frac\allowbreak Decomp}}, and {\small\texttt{frac\allowbreak Factor\allowbreak\_of\allowbreak\_frac\allowbreak Decomp\allowbreak\_norm\allowbreak\_n}}).
+\item \texttt{DivisibilityTransfer.lean} (805 lines): the $(n-1)$-vertex merged hypergraph $G_{u,v}^*$, case-specific codegree bounds ({\small\texttt{mergedHypergraph\_\allowbreak codegree\_\allowbreak ge\_\allowbreak notMem}} and {\small\texttt{mergedHypergraph\_\allowbreak codegree\_\allowbreak ge\_\allowbreak mem}}), the unified real bound, $q$-extendability extraction, transferral-lattice construction of signed integral $K_q^{(r)}$-factors ({\small\texttt{integralFactor\_\allowbreak of\_\allowbreak qExtendable}}), and complement duality for equitable colorings ({\small\texttt{equitableColoring\_\allowbreak of\_\allowbreak cliqueFactor}}).
+\item \texttt{ThresholdTransfer.lean} (1,130 lines): formal {\small\texttt{sInf}} threshold definitions; Lang convention bridges ({\small\texttt{sInf\allowbreak\_slack\allowbreak\_eq\allowbreak\_sInf}}, {\small\texttt{sInf\allowbreak\_div\allowbreak\_slack\allowbreak\_eq\allowbreak\_sInf}}, {\small\texttt{cov\allowbreak Threshold\allowbreak\_div\allowbreak\_eq\allowbreak\_all}}, and {\small\texttt{spa\allowbreak Threshold\allowbreak\_div\allowbreak\_eq\allowbreak\_all}}); complete proofs of the covering, space, and divisibility transfers ({\small\texttt{cov\allowbreak Threshold\allowbreak\_le\allowbreak\_spa\allowbreak Threshold}}, {\small\texttt{spa\allowbreak Threshold\allowbreak\_le\allowbreak\_max\allowbreak\_frac\allowbreak Decomp}}, {\small\texttt{div\allowbreak Threshold\allowbreak\_le\allowbreak\_half\allowbreak\_one\allowbreak\_add\allowbreak\_cov}}); the conditional asymptotic order assembly ({\small\texttt{sharp\allowbreak\_hypergraph\allowbreak\_hajnal\allowbreak\_szemeredi\allowbreak\_order}} and {\small\texttt{sharp\allowbreak\_hypergraph\allowbreak\_hajnal\allowbreak\_szemeredi\allowbreak\_order\allowbreak\_from\allowbreak\_lang\allowbreak\_div}}, taking external literature inputs as explicit hypotheses); and the equitable coloring transfer ({\small\texttt{equitable\allowbreak\_coloring\allowbreak\_threshold\allowbreak\_transfer}}).
+\item \texttt{Audit.lean} (84 lines) and root \texttt{Hypergraph\allowbreak Hajnal\allowbreak Szemeredi.lean} (30 lines): print type signatures and axiom dependencies for all 32 audited declarations. A clean build under Lean~4.37.0 and Mathlib~v4.37.0 completes with zero errors, zero warnings, zero {\small\texttt{sorry}}, zero {\small\texttt{native\_decide}}, zero custom axioms, every audited declaration depending strictly on the standard Lean axioms {\small\texttt{[propext, Classical.choice, Quot.sound]}}, and a SHA-256 source manifest recorded in the build verification log.
+\end{enumerate}
+\item \emph{Exact rational Python verifier (\texttt{scripts/verify\_neumann\_factor.py}).} A zero-dependency Python~3 script using exact \texttt{fractions.Fraction} arithmetic constructs explicit asymmetric non-regular $3$-graphs ($q = 4$, $n \in \{8, 9\}$) and $4$-graphs ($q = 5$, $n = 10$) with exact rational fractional $K_q^{(r)}$-decompositions, verifies exact vertex-coverage $\sum_{Q \ni u} \omega(Q) = 1$ (and perturbed demands $|t_u - 1| = \frac{1}{10q}$), verifies the merged-vertex codegree bounds and exact transferral-lattice integral factors when $q \mid n$, and confirms the exact contractive bounds $\|B_0\|_\infty \le 20/9$, $\|E\|_\infty \le 1/10$, $\|B_0 E\|_\infty \le 2/9$, $\tilde{\beta}_u \ge \frac{5}{7q}$ (uniform), and $\tilde{\beta}_u \ge \frac{3}{7q}$ (perturbed) at $n = 10q$ for $(r, q) \in \{(3, 4), (4, 5)\}$.
+\end{itemize}
+
+\subsection{Open problems}\label{subsec:open}
+
+Several natural directions remain open:
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2em]
+\item \emph{Exact leading constant.} Does the limit $\lim_{q \to \infty} \frac{q^{r-1}}{\log q}(1 - \delta_{q,r})$ exist, and does it coincide with the corresponding limit for $\Tcodeg(K_q^{(r)})$ or $\delta_{r-1}^*(K_q^{(r)})$?
+\item \emph{General $d$-degree thresholds.} While Lebedev~\cite[Corollary~18.5]{Lebedev2026} determined the logarithmic order $1 - \Theta_r(\log q / q^{r-1})$ for $2 \le d < r$, the behavior at vertex degree ($d = 1$) and the exact constants across $1 \le d \le r - 1$ remain open. In addition, does a fractional-decomposition transfer analogous to Theorem~\ref{thm:neumann} hold for lower $d$-degrees?
+\item \emph{Powers of tight Hamilton cycles.} Does the minimum codegree threshold for the $(q - r + 1)$-th power of a tight Hamilton cycle in an $r$-graph also have deficit $\Theta_r(\log q / q^{r-1})$, or is it strictly closer to $1$ than $\delta_{q,r}$?
+\item \emph{Uniform growing-$q$ regimes and explicit quantitative bounds.} Corollary~\ref{cor:equitable}(ii) removes the divisibility restriction $q \mid n$ for every fixed $q > r$ and all sufficiently large $n$. Extending the logarithmic clique-factor and equitable-coloring bounds uniformly when $q = q(n)$ grows with $n$ (or for prescribed arbitrary color counts $t$), and replacing the astronomically large threshold $n_0(r, q)$ and weak constant inherited from~\cite{Kurz2026Frac} with explicit polynomial order bounds, remain open.
+\end{enumerate}
+
+\begin{thebibliography}{99}
+
+\bibitem{DHLP2026}
+M.~Delcourt, C.~Henderson, T.~Lesgourgues, and L.~Postle,
+\emph{Hypergraph Hajnal--Szemer\'edi},
+arXiv preprint \texttt{arXiv:2611.26513v1}, November 2026.
+
+\bibitem{GKLO2023}
+S.~Glock, D.~K\"uhn, A.~Lo, and D.~Osthus,
+\emph{The existence of designs via iterative absorption: hypergraph $F$-designs for arbitrary $F$},
+Mem. Amer. Math. Soc. \textbf{284} (2023), no.~1406.
+
+\bibitem{HS1970}
+A.~Hajnal and E.~Szemer\'edi,
+\emph{Proof of a conjecture of P.~Erd\H{o}s},
+in: Combinatorial Theory and its Applications, II (Proc. Colloq., Balatonf\"ured, 1969), North-Holland, Amsterdam, 1970, pp.~601--623.
+
+\bibitem{KM2015}
+P.~Keevash and R.~Mycroft,
+\emph{A geometric theory for hypergraph matching},
+Mem. Amer. Math. Soc. \textbf{233} (2015), no.~1098.
+
+\bibitem{KMV2014}
+A.~Kostochka, D.~Mubayi, and J.~Verstra\"ete,
+\emph{On independent sets in hypergraphs},
+Random Structures Algorithms \textbf{44} (2014), no.~2, 224--239.
+
+\bibitem{Kurz2026Frac}
+J.~Kurz,
+\emph{The logarithmic codegree threshold for fractional clique decompositions of dense hypergraphs},
+preprint, Hexagon Math \texttt{hexagon:2612.11926v1}, Zenodo \href{https://doi.org/10.5281/zenodo.25776684}{10.5281/zenodo.25776684}, December 2026.
+
+\bibitem{Lang2023}
+R.~Lang,
+\emph{Tiling dense hypergraphs},
+arXiv preprint \texttt{arXiv:2308.12281v3}, 2023 (version~3, May~29, 2026).
+
+\bibitem{LSM2024}
+R.~Lang and N.~Sanhueza-Matamala,
+\emph{A hypergraph bandwidth theorem},
+arXiv preprint \texttt{arXiv:2412.14891}, 2024.
+
+\bibitem{Lebedev2026}
+N.~Lebedev,
+\emph{Independent sets in hypergraphs with forbidden intersections and degree bounds},
+arXiv preprint \texttt{arXiv:2612.37665v1}, December~22, 2026.
+
+\bibitem{LM2015}
+A.~Lo and K.~Markstr\"om,
+\emph{$F$-factors in hypergraphs via absorption},
+Graphs Combin. \textbf{31} (2015), no.~3, 679--712.
+
+\bibitem{LZ2018}
+A.~Lo and Y.~Zhao,
+\emph{Codegree Tur\'an density of complete $r$-uniform hypergraphs},
+SIAM J. Discrete Math. \textbf{32} (2018), no.~2, 1154--1158.
+
+\bibitem{LS2007}
+L.~Lu and L.~Sz\'ekely,
+\emph{Using Lov\'asz Local Lemma in the space of random injections},
+Electron. J. Combin. \textbf{14} (2007), Research Paper~63, 13~pp.
+
+\bibitem{PSS2021}
+M.~Pavez-Sign\'e, N.~Sanhueza-Matamala, and M.~Stein,
+\emph{Towards a hypergraph version of the P\'osa--Seymour conjecture},
+arXiv preprint \texttt{arXiv:2110.09373}, 2021.
+
+\bibitem{RRS2009}
+V.~R\"odl, A.~Ruci\'nski, and E.~Szemer\'edi,
+\emph{Perfect matchings in large uniform hypergraphs with large minimum collective degree},
+J. Combin. Theory Ser. A \textbf{116} (2009), no.~3, 613--636.
+
+\end{thebibliography}
+
+\end{document}

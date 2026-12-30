@@ -1,0 +1,84 @@
+module
+
+public import HypergraphHajnalSzemeredi
+
+/-!
+# Axiom and Signature Audit for `HypergraphHajnalSzemeredi`
+
+Author: James Kurz (james.kurz@gmail.com, ORCID: 0009-0005-1784-7675), Independent Researcher.
+
+Verifies exact type signatures and axiom dependencies for every flagship theorem across all
+three modules of `HypergraphHajnalSzemeredi`. Every audited declaration must depend strictly
+on a subset of `[propext, Classical.choice, Quot.sound]` with zero `sorry`, zero
+`Lean.ofReduceBool`, and zero warnings.
+-/
+
+-- Module 1: HypergraphHajnalSzemeredi.NeumannReduction
+#check @HypergraphHajnalSzemeredi.SimpleHypergraph.isCliqueCovered_of_isFracFactor
+#print axioms HypergraphHajnalSzemeredi.SimpleHypergraph.isCliqueCovered_of_isFracFactor
+#check @HypergraphHajnalSzemeredi.SimpleHypergraph.vertexDeg_le_choose
+#print axioms HypergraphHajnalSzemeredi.SimpleHypergraph.vertexDeg_le_choose
+#check @HypergraphHajnalSzemeredi.SimpleHypergraph.pairDeg_le_choose
+#print axioms HypergraphHajnalSzemeredi.SimpleHypergraph.pairDeg_le_choose
+#check @HypergraphHajnalSzemeredi.SimpleHypergraph.vertexDeg_double_count
+#print axioms HypergraphHajnalSzemeredi.SimpleHypergraph.vertexDeg_double_count
+#check @HypergraphHajnalSzemeredi.SimpleHypergraph.pairDeg_double_count
+#print axioms HypergraphHajnalSzemeredi.SimpleHypergraph.pairDeg_double_count
+#check @HypergraphHajnalSzemeredi.SimpleHypergraph.vertexDeg_real_ge
+#print axioms HypergraphHajnalSzemeredi.SimpleHypergraph.vertexDeg_real_ge
+#check @HypergraphHajnalSzemeredi.SimpleHypergraph.pairDeg_real_ge
+#print axioms HypergraphHajnalSzemeredi.SimpleHypergraph.pairDeg_real_ge
+#check @HypergraphHajnalSzemeredi.SimpleHypergraph.choose_mul_sum_cliques_vertex
+#print axioms HypergraphHajnalSzemeredi.SimpleHypergraph.choose_mul_sum_cliques_vertex
+#check @HypergraphHajnalSzemeredi.SimpleHypergraph.choose_mul_sum_cliques_pair
+#print axioms HypergraphHajnalSzemeredi.SimpleHypergraph.choose_mul_sum_cliques_pair
+#check @HypergraphHajnalSzemeredi.SimpleHypergraph.weightedFracFactor_of_fracDecomp_explicit
+#print axioms HypergraphHajnalSzemeredi.SimpleHypergraph.weightedFracFactor_of_fracDecomp_explicit
+#check @HypergraphHajnalSzemeredi.SimpleHypergraph.weightedFracFactor_of_fracDecomp
+#print axioms HypergraphHajnalSzemeredi.SimpleHypergraph.weightedFracFactor_of_fracDecomp
+#check @HypergraphHajnalSzemeredi.SimpleHypergraph.fracFactor_of_fracDecomp
+#print axioms HypergraphHajnalSzemeredi.SimpleHypergraph.fracFactor_of_fracDecomp
+#check @HypergraphHajnalSzemeredi.SimpleHypergraph.fracFactor_of_fracDecomp_norm_n
+#print axioms HypergraphHajnalSzemeredi.SimpleHypergraph.fracFactor_of_fracDecomp_norm_n
+
+-- Module 2: HypergraphHajnalSzemeredi.DivisibilityTransfer
+#check @HypergraphHajnalSzemeredi.SimpleHypergraph.mergedHypergraph_codegree_ge_notMem
+#print axioms HypergraphHajnalSzemeredi.SimpleHypergraph.mergedHypergraph_codegree_ge_notMem
+#check @HypergraphHajnalSzemeredi.SimpleHypergraph.mergedHypergraph_codegree_ge_mem
+#print axioms HypergraphHajnalSzemeredi.SimpleHypergraph.mergedHypergraph_codegree_ge_mem
+#check @HypergraphHajnalSzemeredi.SimpleHypergraph.mergedHypergraph_codegree_ge
+#print axioms HypergraphHajnalSzemeredi.SimpleHypergraph.mergedHypergraph_codegree_ge
+#check @HypergraphHajnalSzemeredi.SimpleHypergraph.mergedHypergraph_codegree_real_ge
+#print axioms HypergraphHajnalSzemeredi.SimpleHypergraph.mergedHypergraph_codegree_real_ge
+#check @HypergraphHajnalSzemeredi.SimpleHypergraph.merged_clique_gives_extension
+#print axioms HypergraphHajnalSzemeredi.SimpleHypergraph.merged_clique_gives_extension
+#check @HypergraphHajnalSzemeredi.SimpleHypergraph.integralFactor_of_qExtendable
+#print axioms HypergraphHajnalSzemeredi.SimpleHypergraph.integralFactor_of_qExtendable
+#check @HypergraphHajnalSzemeredi.SimpleHypergraph.complement_hasMinCodegree
+#print axioms HypergraphHajnalSzemeredi.SimpleHypergraph.complement_hasMinCodegree
+#check @HypergraphHajnalSzemeredi.SimpleHypergraph.equitableColoring_of_cliqueFactor
+#print axioms HypergraphHajnalSzemeredi.SimpleHypergraph.equitableColoring_of_cliqueFactor
+
+-- Module 3: HypergraphHajnalSzemeredi.ThresholdTransfer
+#check @HypergraphHajnalSzemeredi.sInf_slack_eq_sInf
+#print axioms HypergraphHajnalSzemeredi.sInf_slack_eq_sInf
+#check @HypergraphHajnalSzemeredi.sInf_div_slack_eq_sInf
+#print axioms HypergraphHajnalSzemeredi.sInf_div_slack_eq_sInf
+#check @HypergraphHajnalSzemeredi.covThreshold_div_eq_all
+#print axioms HypergraphHajnalSzemeredi.covThreshold_div_eq_all
+#check @HypergraphHajnalSzemeredi.spaThreshold_div_eq_all
+#print axioms HypergraphHajnalSzemeredi.spaThreshold_div_eq_all
+#check @HypergraphHajnalSzemeredi.covThreshold_le_spaThreshold
+#print axioms HypergraphHajnalSzemeredi.covThreshold_le_spaThreshold
+#check @HypergraphHajnalSzemeredi.spaThreshold_le_max_fracDecomp
+#print axioms HypergraphHajnalSzemeredi.spaThreshold_le_max_fracDecomp
+#check @HypergraphHajnalSzemeredi.divThreshold_le_half_one_add_cov
+#print axioms HypergraphHajnalSzemeredi.divThreshold_le_half_one_add_cov
+#check @HypergraphHajnalSzemeredi.divThreshold_le_half_one_add_spa
+#print axioms HypergraphHajnalSzemeredi.divThreshold_le_half_one_add_spa
+#check @HypergraphHajnalSzemeredi.sharp_hypergraph_hajnal_szemeredi_order
+#print axioms HypergraphHajnalSzemeredi.sharp_hypergraph_hajnal_szemeredi_order
+#check @HypergraphHajnalSzemeredi.sharp_hypergraph_hajnal_szemeredi_order_from_lang_div
+#print axioms HypergraphHajnalSzemeredi.sharp_hypergraph_hajnal_szemeredi_order_from_lang_div
+#check @HypergraphHajnalSzemeredi.equitable_coloring_threshold_transfer
+#print axioms HypergraphHajnalSzemeredi.equitable_coloring_threshold_transfer

@@ -1,0 +1,172 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathlib-initiative/formalization.yaml/main/schema/v0.4.schema.json
+version: "v0.4"
+
+project:
+  name: "HypergraphHajnalSzemeredi: Formally Verified Structural Reductions from Fractional Clique Decompositions to Hypergraph Clique Factors"
+  description: >-
+    Standalone Lean 4.37.0 + Mathlib v4.37.0 library (`HypergraphHajnalSzemeredi`)
+    verifying 32 audited declarations across 5 `module`-headed `.lean` files totaling
+    3,276 lines: HypergraphHajnalSzemeredi.lean, Audit.lean,
+    HypergraphHajnalSzemeredi/NeumannReduction.lean,
+    HypergraphHajnalSzemeredi/DivisibilityTransfer.lean, and
+    HypergraphHajnalSzemeredi/ThresholdTransfer.lean.
+    Zero errors, zero warnings, zero sorry, zero admit, zero native_decide, and zero
+    custom axioms; every audited declaration depends strictly on
+    [propext, Classical.choice, Quot.sound].
+    Scope: unconditionally formalizes both structural reductions (Neumann-series /
+    Sherman-Morrison fractional decomposition to fractional factor transfer and
+    merged-vertex common-link divisibility transfer via q-extendability and lattice
+    transferrals), complement equitable-coloring duality, and the Lang threshold
+    convention bridges. The asymptotic order assembly theorems take the four cited
+    external literature inputs (Lang arXiv:2308.12281v3, fractional clique
+    decompositions hexagon:2612.11926, Lu-Szekely 2007, and KMV/Lo-Zhao codegree
+    Turan lower bound) as explicit Lean hypotheses.
+  authors:
+    - James Kurz
+  responsible_maintainers:
+    - James Kurz
+  license: MIT
+
+classification:
+  arxiv:
+    - math.CO
+  msc2020:
+    - 05C65
+    - 05C70
+    - 05C15
+    - 05D99
+
+sources:
+  - title: "From Fractional Clique Decompositions to Hypergraph Clique Factors: Two Formally Verified Structural Reductions"
+    authors:
+      - James Kurz
+    id: "hypergraph-hajnal-szemeredi-reductions-v1"
+    type: paper
+    location: "https://github.com/jameskurz-personal/hypergraph-hajnal-szemeredi-reductions"
+    relationship: partial_formalization
+    author_endorsement: participated
+    note: >-
+      Preprint by James Kurz (ORCID 0009-0005-1784-7675, Independent Researcher).
+      Unconditionally formalizes Theorems 1.1 and 1.2, Lemma 2.2 (convention bridges),
+      Proposition 4.3 (transferral-lattice integral factors), and complement duality,
+      and formalizes Theorem 1.4 and Corollary 1.5(i) conditionally on four explicit
+      literature hypotheses. Credits N. Lebedev (arXiv:2612.37665v1, Dec 22, 2026)
+      for prior establishment of the sharp asymptotic order via forbidden-intersection
+      independent sets.
+
+automation:
+  methods:
+    - method: agent
+      models:
+        - large-language-models
+      tool_setup: >-
+        Human-directed mathematical formulation, exact rational Python verification,
+        and Lean 4.37.0 formalization orchestrated by James Kurz with Lean 4.37.0
+        kernel verification.
+  notes: >-
+    Developed by James Kurz with substantial AI assistance. Every audited declaration
+    in lean/ is checked by the Lean 4.37.0 kernel using only standard axioms; the
+    author has not checked every line of every written proof in the manuscript by
+    hand, and the manuscript has not yet undergone external human peer review.
+
+status:
+  scope: >-
+    Complete formalization of both structural reductions (Neumann-series transfer
+    and merged-vertex divisibility transfer), threshold convention bridges, and
+    conditional asymptotic order assembly (5 module-headed files, 3,276 lines,
+    32 audited declarations in Audit.lean). External literature inputs remain
+    explicit hypotheses.
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms:
+    - propext
+    - Classical.choice
+    - Quot.sound
+
+statements:
+  - name: "HypergraphHajnalSzemeredi.SimpleHypergraph.weightedFracFactor_of_fracDecomp_explicit"
+    file: "HypergraphHajnalSzemeredi/NeumannReduction.lean"
+    source_id: "hypergraph-hajnal-szemeredi-reductions-v1"
+    source_label: "Theorem 1.1(i)"
+    status: proved
+    note: "Explicit positive vertex reweighting (alpha * beta_u >= 3/(7q)) yielding a perturbed fractional K_q^(r)-factor."
+  - name: "HypergraphHajnalSzemeredi.SimpleHypergraph.fracFactor_of_fracDecomp"
+    file: "HypergraphHajnalSzemeredi/NeumannReduction.lean"
+    source_id: "hypergraph-hajnal-szemeredi-reductions-v1"
+    source_label: "Theorem 1.1(ii)"
+    status: proved
+    note: "Exact uniform fractional K_q^(r)-factor from any fractional K_q^(r)-decomposition under delta_{r-1}(G) >= (1 - gamma)(n - r + 1)."
+  - name: "HypergraphHajnalSzemeredi.SimpleHypergraph.fracFactor_of_fracDecomp_norm_n"
+    file: "HypergraphHajnalSzemeredi/NeumannReduction.lean"
+    source_id: "hypergraph-hajnal-szemeredi-reductions-v1"
+    source_label: "Theorem 1.1(ii) (n-normalized)"
+    status: proved
+    note: "n-normalized version under delta_{r-1}(G) >= (1 - gamma) n."
+  - name: "HypergraphHajnalSzemeredi.SimpleHypergraph.mergedHypergraph_codegree_real_ge"
+    file: "HypergraphHajnalSzemeredi/DivisibilityTransfer.lean"
+    source_id: "hypergraph-hajnal-szemeredi-reductions-v1"
+    source_label: "Lemma 4.2(ii)"
+    status: proved
+    note: "Merged-vertex common-link gadget G_{u,v}^* preserves minimum codegree up to factor 2 in the missing fraction."
+  - name: "HypergraphHajnalSzemeredi.SimpleHypergraph.merged_clique_gives_extension"
+    file: "HypergraphHajnalSzemeredi/DivisibilityTransfer.lean"
+    source_id: "hypergraph-hajnal-szemeredi-reductions-v1"
+    source_label: "Lemma 4.2(iii)"
+    status: proved
+    note: "Any q-clique of G_{u,v}^* containing the merged vertex yields a (q-1)-clique extending with both u and v."
+  - name: "HypergraphHajnalSzemeredi.SimpleHypergraph.integralFactor_of_qExtendable"
+    file: "HypergraphHajnalSzemeredi/DivisibilityTransfer.lean"
+    source_id: "hypergraph-hajnal-szemeredi-reductions-v1"
+    source_label: "Proposition 4.3"
+    status: proved
+    note: "q-extendability and q | n imply a signed integral K_q^(r)-factor via transferral-lattice vectors."
+  - name: "HypergraphHajnalSzemeredi.SimpleHypergraph.equitableColoring_of_cliqueFactor"
+    file: "HypergraphHajnalSzemeredi/DivisibilityTransfer.lean"
+    source_id: "hypergraph-hajnal-szemeredi-reductions-v1"
+    source_label: "Corollary 1.5(i) duality"
+    status: proved
+    note: "A K_q^(r)-factor in the complement hypergraph induces an equitable proper coloring."
+  - name: "HypergraphHajnalSzemeredi.covThreshold_div_eq_all"
+    file: "HypergraphHajnalSzemeredi/ThresholdTransfer.lean"
+    source_id: "hypergraph-hajnal-szemeredi-reductions-v1"
+    source_label: "Lemma 2.2(iv)"
+    status: proved
+    note: "Exact equality between q | n and all-n covering thresholds."
+  - name: "HypergraphHajnalSzemeredi.spaThreshold_div_eq_all"
+    file: "HypergraphHajnalSzemeredi/ThresholdTransfer.lean"
+    source_id: "hypergraph-hajnal-szemeredi-reductions-v1"
+    source_label: "Lemma 2.2(iv)"
+    status: proved
+    note: "Exact equality between q | n and all-n space (fractional factor) thresholds."
+  - name: "HypergraphHajnalSzemeredi.spaThreshold_le_max_fracDecomp"
+    file: "HypergraphHajnalSzemeredi/ThresholdTransfer.lean"
+    source_id: "hypergraph-hajnal-szemeredi-reductions-v1"
+    source_label: "Theorem 1.1(iii)"
+    status: proved
+    note: "Asymptotic space threshold transfer: delta^{Spa}_{q,r} <= max(delta*_{r-1}(K_q^(r)), 1 - 1/(10q))."
+  - name: "HypergraphHajnalSzemeredi.divThreshold_le_half_one_add_cov"
+    file: "HypergraphHajnalSzemeredi/ThresholdTransfer.lean"
+    source_id: "hypergraph-hajnal-szemeredi-reductions-v1"
+    source_label: "Theorem 1.2"
+    status: proved
+    note: "Universal divisibility transfer: delta^{Div}_{q,r} <= (1 + delta^{Cov}_{q,r})/2."
+  - name: "HypergraphHajnalSzemeredi.sharp_hypergraph_hajnal_szemeredi_order_from_lang_div"
+    file: "HypergraphHajnalSzemeredi/ThresholdTransfer.lean"
+    source_id: "hypergraph-hajnal-szemeredi-reductions-v1"
+    source_label: "Theorem 1.4"
+    status: proved
+    note: "Conditional sharp 1 - Theta_r(log q / q^(r-1)) order assembly from Lang's literal q | n barrier decomposition."
+  - name: "HypergraphHajnalSzemeredi.equitable_coloring_threshold_transfer"
+    file: "HypergraphHajnalSzemeredi/ThresholdTransfer.lean"
+    source_id: "hypergraph-hajnal-szemeredi-reductions-v1"
+    source_label: "Corollary 1.5(i)"
+    status: proved
+    note: "Sharp maximum-codegree threshold transfer for equitable proper hypergraph colorings."
+
+review:
+  status: self-assessed
+  notes: >-
+    Mechanically checked by the Lean 4.37.0 kernel (`lake build` + `lake env lean Audit.lean`,
+    recorded in ../EPYC_VERIFY_LOG.txt with byte-exact SHA-256 hashes) with 0 errors,
+    0 warnings, and strictly standard axioms [propext, Classical.choice, Quot.sound]
+    across all 32 audited declarations. Not externally peer-reviewed.
