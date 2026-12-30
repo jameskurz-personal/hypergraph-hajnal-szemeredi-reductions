@@ -10,6 +10,7 @@
 \hypersetup{pdfauthor={James Kurz},pdftitle={From Fractional Clique Decompositions to Hypergraph Clique Factors: Two Formally Verified Structural Reductions}}
 
 \allowdisplaybreaks
+\emergencystretch=1.5em
 \raggedbottom
 
 \newtheorem{theorem}{Theorem}[section]
@@ -52,7 +53,7 @@
 \begin{abstract}
 For integers $q > r \ge 3$, let $\delta_{q,r}$ denote the asymptotic minimum codegree threshold forcing a spanning $K_q^{(r)}$-factor in a sufficiently large $n$-vertex $r$-uniform hypergraph $G$ with $q \mid n$. We prove and formalize in Lean~4.37.0 two elementary, black-box structural reductions from fractional edge decompositions to fractional and integral clique factors. First, a Neumann-series vertex reweighting converts any fractional $K_q^{(r)}$-decomposition into an exact, perturbation-tolerant fractional $K_q^{(r)}$-factor (realizing any demand $\|t-\ind\|_\infty \le \frac{1}{10q}$ with strictly positive vertex weights) whenever $n \ge 10q$ and $\delta_{r-1}(G) \ge (1-\frac{1}{10q})(n-r+1)$, proving $\dSpa \le \max\{\delta_{r-1}^*(K_q^{(r)}),\,1-\frac{1}{10q}\}$. Second, a merged-vertex common-link gadget yields $\dDiv \le \frac{1+\dCov}{2} \le \frac{1+\dSpa}{2}$ via $q$-extendability and lattice transferrals, bypassing the $\gcd(F)=1$ condition that fails for $K_q^{(r)}$. We also formalize the exact threshold convention bridges between $q \mid n$ and arbitrary large orders.
 
-Combining these reductions with the logarithmic fractional clique decomposition threshold (hexagon:\allowbreak 2612.11926), Lang's barrier decomposition (arXiv:\allowbreak 2308.12281v3), Lu--Sz\'ekely (2007), and the codegree Tur\'an lower bound yields an independent proof of
+Combining these reductions with the logarithmic fractional clique decomposition bound (hexagon:\allowbreak 2612.11926), Lang's barrier decomposition (arXiv:\allowbreak 2308.12281v3), Lu--Sz\'ekely (2007), and the codegree Tur\'an lower bound yields an independent proof of
 \[
 1 - C_r \frac{\log q}{q^{r-1}} \;\le\; \delta_{q,r} \;\le\; 1 - c_r \frac{\log q}{q^{r-1}}
 \qquad(q > r \ge 3),
